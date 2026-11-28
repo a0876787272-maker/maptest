@@ -1,0 +1,2612 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<title>FieldOps ERP • Camera Đa Khu Vực</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --bg: #0f172a;
+    --card: #ffffff;
+    --canvas: #f1f5f9;
+    --primary: #0f4c81;
+    --accent: #0284c7;
+    --admin: #6d28d9;
+    --admin-soft: #f5f3ff;
+    --danger: #dc2626;
+    --danger-soft: #fef2f2;
+    --danger-border: #fecaca;
+    --success: #059669;
+    --success-soft: #ecfdf5;
+    --warn: #d97706;
+    --warn-soft: #fffbeb;
+    --text: #0f172a;
+    --muted: #64748b;
+    --border: #e2e8f0;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+    background: var(--canvas); color: var(--text); padding-bottom: 78px;
+  }
+
+  .topbar {
+    position: sticky; top: 0; z-index: 950;
+    background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+    color: #fff; padding: 11px 14px; box-shadow: 0 4px 14px rgba(15,23,42,0.22);
+    transition: background 0.3s;
+  }
+  .topbar.admin-mode {
+    background: linear-gradient(135deg, #1e1b4b 0%, #5b21b6 100%);
+  }
+  .topbar-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .brand-dot { width: 9px; height: 9px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 8px #22c55e; flex-shrink: 0; }
+  .topbar.admin-mode .brand-dot { background: #facc15; box-shadow: 0 0 8px #facc15; }
+  .brand h1 { margin: 0; font-size: 14.5px; font-weight: 800; letter-spacing: 0.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .brand span { font-size: 10.5px; color: #cbd5e1; display: block; }
+
+  .role-switch-group { display: flex; gap: 5px; align-items: center; flex-shrink: 0; }
+  .role-btn {
+    background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.28);
+    color: #fff; padding: 5px 10px; border-radius: 18px; font-size: 11.5px; font-weight: 700;
+    cursor: pointer; display: flex; align-items: center; gap: 4px;
+  }
+  .role-btn.admin-active { background: #facc15; color: #1e1b4b; border-color: #facc15; }
+
+  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 9px; }
+  .kpi-box { background: rgba(255,255,255,0.11); border-radius: 10px; padding: 5px 6px; text-align: center; }
+  .kpi-val { font-size: 14.5px; font-weight: 800; line-height: 1.15; }
+  .kpi-lbl { font-size: 9.5px; color: #cbd5e1; margin-top: 2px; text-transform: uppercase; }
+  .kpi-box.danger .kpi-val { color: #fca5a5; }
+  .kpi-box.success .kpi-val { color: #6ee7b7; }
+
+  .control-deck {
+    background: #fff; padding: 9px 12px; border-bottom: 1px solid var(--border);
+    position: sticky; top: 102px; z-index: 900; box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+  }
+  .search-wrap { display: flex; gap: 6px; margin-bottom: 7px; }
+  .search-box { flex: 1; position: relative; display: flex; align-items: center; }
+  .search-box input {
+    width: 100%; padding: 8px 28px 8px 30px; border: 1.5px solid var(--border); border-radius: 10px;
+    font-size: 13.5px; background: #f8fafc; outline: none;
+  }
+  .search-box input:focus { border-color: var(--accent); background: #fff; }
+  .search-icon { position: absolute; left: 9px; font-size: 13px; color: var(--muted); }
+  .clear-btn {
+    position: absolute; right: 7px; background: #cbd5e1; color: #fff; border: none;
+    width: 18px; height: 18px; border-radius: 50%; font-size: 10px; display: none;
+    align-items: center; justify-content: center; cursor: pointer;
+  }
+  .gps-btn {
+    padding: 0 10px; border-radius: 10px; border: 1.5px solid var(--border); background: #f8fafc;
+    font-size: 12px; font-weight: 700; color: var(--primary); white-space: nowrap; cursor: pointer;
+  }
+  .gps-btn.active { background: #e0f2fe; border-color: var(--accent); color: #0369a1; }
+
+  .chips-scroll { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+  .chips-scroll::-webkit-scrollbar { display: none; }
+  .route-select {
+    padding: 6px 8px; border: 1.5px solid var(--border); border-radius: 9px; font-size: 12px;
+    font-weight: 600; background: #fff; max-width: 150px;
+  }
+  .chip {
+    padding: 6px 10px; border-radius: 18px; border: 1.5px solid var(--border); background: #fff;
+    font-size: 12px; font-weight: 700; white-space: nowrap; cursor: pointer; color: var(--muted);
+  }
+  .chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .chip.todo.active { background: var(--danger); color: #fff; border-color: var(--danger); }
+  .chip.done.active { background: var(--success); color: #fff; border-color: var(--success); }
+
+  .view { display: none; }
+  .view.active { display: block; }
+
+  .worker-bar {
+    margin: 10px 12px 4px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 11px;
+    padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  }
+  .worker-bar select {
+    padding: 5px 8px; border-radius: 8px; border: 1px solid #93c5fd; font-size: 12.5px;
+    font-weight: 700; color: #1e3a8a; background: #fff;
+  }
+
+  .next-banner {
+    margin: 8px 12px 4px; background: linear-gradient(135deg, #fff1f2 0%, #ffe4e6 100%);
+    border: 1px solid #fecdd3; border-radius: 12px; padding: 10px 12px;
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  }
+  .next-info { flex: 1; min-width: 0; }
+  .next-tag { font-size: 10px; font-weight: 800; color: var(--danger); text-transform: uppercase; }
+  .next-title { font-size: 13.5px; font-weight: 700; color: #881337; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+  .next-sub { font-size: 11.5px; color: #9f1239; }
+  .next-go {
+    background: var(--danger); color: #fff; text-decoration: none; padding: 8px 11px;
+    border-radius: 9px; font-size: 12px; font-weight: 700; white-space: nowrap;
+  }
+
+  .list-wrap { padding: 6px 12px 16px; }
+  .route-header {
+    display: flex; justify-content: space-between; align-items: center;
+    background: #e2e8f0; color: #1e293b; padding: 7px 11px; border-radius: 8px;
+    font-size: 11.5px; font-weight: 800; margin: 12px 0 8px;
+  }
+  .card {
+    background: var(--card); border-radius: var(--radius); padding: 13px; margin-bottom: 10px;
+    box-shadow: 0 1px 4px rgba(15,23,42,0.06); border: 1px solid var(--border);
+    border-left: 5px solid var(--success);
+  }
+  .card.pending { border-left-color: var(--danger); }
+  .card-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .tru-id { font-size: 15.5px; font-weight: 800; color: var(--primary); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .seq-num { background: #f1f5f9; color: #475569; font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 6px; }
+  .worker-chip { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 6px; background: #e0f2fe; color: #0369a1; }
+  .worker-chip.khang { background: #fef3c7; color: #92400e; }
+  .dist-badge { font-size: 11px; font-weight: 700; color: #059669; background: #ecfdf5; padding: 2px 7px; border-radius: 10px; }
+
+  .loc-name { font-size: 14.5px; font-weight: 700; color: #0f172a; margin: 7px 0 4px; line-height: 1.35; }
+  .spec-strip { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0; }
+  .spec-tag { font-size: 11px; font-weight: 600; background: #f8fafc; border: 1px solid #e2e8f0; color: #334155; padding: 2px 7px; border-radius: 6px; }
+
+  .alert-panel {
+    background: var(--danger-soft); border: 1px solid var(--danger-border); color: #991b1b;
+    padding: 8px 10px; border-radius: 8px; font-size: 12.5px; font-weight: 700; margin: 7px 0;
+    display: flex; align-items: flex-start; gap: 6px;
+  }
+  .note-panel {
+    background: var(--warn-soft); color: #92400e; padding: 6px 9px; border-radius: 7px;
+    font-size: 12px; margin-top: 5px; line-height: 1.35;
+  }
+  .audit-line { font-size: 11px; color: #059669; margin-top: 5px; font-weight: 600; }
+  .sn-panel {
+    display: flex; justify-content: space-between; align-items: center; gap: 6px;
+    background: #f8fafc; border: 1px dashed #cbd5e1; padding: 6px 9px; border-radius: 7px;
+    margin-top: 6px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: #334155;
+  }
+  .copy-sn-btn { background: #e2e8f0; border: none; border-radius: 5px; padding: 3px 7px; font-size: 10.5px; font-weight: 700; cursor: pointer; }
+
+  .action-bar {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px;
+    margin-top: 10px; padding-top: 9px; border-top: 1px solid #f1f5f9;
+  }
+  .act-btn {
+    padding: 8px 5px; border-radius: 9px; border: none; font-size: 11.5px; font-weight: 700;
+    text-align: center; text-decoration: none; cursor: pointer; display: flex;
+    align-items: center; justify-content: center; gap: 3px;
+  }
+  .act-nav { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+  .act-mat { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
+  .act-edit { background: #f8fafc; color: #334155; border: 1px solid #cbd5e1; }
+  .act-admin { background: var(--admin-soft); color: var(--admin); border: 1px solid #ddd6fe; }
+  .act-done { background: var(--success); color: #fff; }
+  .act-reopen { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
+  .act-danger { background: var(--danger); color: #fff; }
+
+  #mapWrap { position: relative; width: 100%; height: calc(100vh - 205px); }
+  #mapContainer { width: 100%; height: 100%; }
+  .map-fab {
+    position: absolute; bottom: 24px; left: 12px; z-index: 800;
+    background: #fff; border: 1px solid #cbd5e1; border-radius: 22px; padding: 8px 14px;
+    font-size: 12.5px; font-weight: 700; color: var(--primary); box-shadow: 0 3px 10px rgba(0,0,0,0.18);
+    cursor: pointer;
+  }
+  .pole-lbl { background: rgba(255,255,255,0.94); border: 1px solid #334155; border-radius: 4px; padding: 1px 4px; font-size: 10px; font-weight: 800; }
+  .pole-lbl.pending { background: #fef2f2; border: 1.5px solid #dc2626; color: #b91c1c; }
+
+  .panel-card {
+    background: #fff; border-radius: var(--radius); padding: 14px; margin: 10px 12px;
+    box-shadow: 0 1px 4px rgba(15,23,42,0.06); border: 1px solid var(--border);
+  }
+  .panel-card.admin-card { border-top: 4px solid var(--admin); }
+  .panel-card h3 { margin: 0 0 10px; font-size: 14.5px; font-weight: 800; color: var(--primary); display: flex; justify-content: space-between; align-items: center; }
+  .panel-card.admin-card h3 { color: var(--admin); }
+
+  .req-card {
+    border: 1px solid var(--border); border-radius: 11px; padding: 11px; margin-bottom: 9px;
+    background: #fafafa;
+  }
+  .req-card.approved { border-left: 4px solid var(--success); background: #f0fdf4; }
+  .req-card.rejected { border-left: 4px solid var(--danger); background: #fef2f2; opacity: 0.8; }
+  .req-card.waiting { border-left: 4px solid var(--warn); background: #fffbeb; }
+  .req-top { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 700; }
+  .req-body { font-size: 13px; margin: 6px 0; line-height: 1.4; }
+  .req-meta { font-size: 11px; color: var(--muted); }
+
+  .route-prog-row { margin-bottom: 9px; }
+  .route-prog-top { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; margin-bottom: 3px; }
+  .mini-bar { height: 6px; background: #e2e8f0; border-radius: 4px; overflow: hidden; }
+  .mini-fill { height: 100%; background: var(--success); }
+
+  .mat-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #f1f5f9; gap: 8px; }
+  .mat-badge { background: var(--danger-soft); color: var(--danger); border: 1px solid var(--danger-border); font-weight: 800; font-size: 11.5px; padding: 3px 8px; border-radius: 12px; }
+  .mat-badge.ok { background: var(--success-soft); color: var(--success); border-color: #a7f3d0; }
+
+  .contact-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #f1f5f9; }
+  .call-link { background: var(--success); color: #fff; padding: 6px 12px; border-radius: 18px; text-decoration: none; font-size: 12px; font-weight: 700; }
+
+  .tabbar {
+    position: fixed; bottom: 0; left: 0; right: 0; height: 64px; background: #fff;
+    border-top: 1px solid var(--border); display: flex; z-index: 980;
+    box-shadow: 0 -2px 10px rgba(15,23,42,0.06);
+  }
+  .tab-btn {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-size: 10.5px; font-weight: 700; color: var(--muted); cursor: pointer; gap: 3px; position: relative;
+  }
+  .tab-btn.active { color: var(--primary); }
+  .tab-btn.admin-tab.active { color: var(--admin); }
+  .tab-ico { font-size: 18px; }
+  .badge-dot {
+    position: absolute; top: 6px; right: 24%; background: var(--danger); color: #fff;
+    font-size: 9.5px; font-weight: 800; padding: 1px 5px; border-radius: 10px;
+  }
+
+  .sheet-bg {
+    display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.58); z-index: 1200;
+    align-items: flex-end; justify-content: center;
+  }
+  .sheet-bg.open { display: flex; }
+  .sheet {
+    background: #fff; width: 100%; max-width: 520px; border-radius: 20px 20px 0 0;
+    padding: 16px 16px 26px; max-height: 90vh; overflow-y: auto;
+  }
+  .sheet-handle { width: 40px; height: 4px; background: #cbd5e1; border-radius: 4px; margin: 0 auto 12px; }
+  .sheet h3 { margin: 0 0 12px; font-size: 16px; color: var(--primary); }
+  .quick-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .qtag { font-size: 11.5px; font-weight: 600; background: #f1f5f9; border: 1px solid #cbd5e1; padding: 4px 9px; border-radius: 14px; cursor: pointer; }
+  .fgroup { margin-bottom: 11px; }
+  .fgroup label { display: block; font-size: 11px; font-weight: 700; color: var(--muted); margin-bottom: 4px; text-transform: uppercase; }
+  .fgroup input, .fgroup textarea, .fgroup select {
+    width: 100%; padding: 9px 10px; border: 1.5px solid var(--border); border-radius: 10px; font-size: 14px;
+  }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+  .photo-strip {
+    display: flex; gap: 7px; overflow-x: auto; margin-top: 8px; padding-bottom: 3px;
+  }
+  .photo-thumb-wrap {
+    position: relative; flex-shrink: 0; width: 74px; height: 74px; border-radius: 9px;
+    overflow: hidden; border: 1.5px solid #cbd5e1; background: #0f172a;
+  }
+  .photo-thumb-wrap img {
+    width: 100%; height: 100%; object-fit: cover; display: block; cursor: pointer;
+  }
+  .photo-del-btn {
+    position: absolute; top: 2px; right: 2px; background: rgba(220,38,38,0.9); color: #fff;
+    border: none; width: 18px; height: 18px; border-radius: 50%; font-size: 10px;
+    font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center;
+  }
+  .cam-capture-box {
+    border: 2px dashed #38bdf8; background: #f0f9ff; border-radius: 12px; padding: 11px;
+    text-align: center; margin-bottom: 10px;
+  }
+  .cam-btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .cam-trigger {
+    background: #0284c7; color: #fff; padding: 9px 10px; border-radius: 9px;
+    font-size: 12.5px; font-weight: 700; cursor: pointer; display: flex;
+    align-items: center; justify-content: center; gap: 5px;
+  }
+  .cam-trigger.gallery { background: #fff; color: #0369a1; border: 1.5px solid #7dd3fc; }
+  .photo-badge {
+    font-size: 10.5px; font-weight: 700; background: #e0f2fe; color: #0369a1;
+    padding: 2px 7px; border-radius: 8px; display: inline-flex; align-items: center; gap: 3px;
+  }
+  .lightbox-bg {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.92); z-index: 1500;
+    flex-direction: column; align-items: center; justify-content: center; padding: 14px;
+  }
+  .lightbox-bg.open { display: flex; }
+  .lightbox-bg img { max-width: 100%; max-height: 76vh; border-radius: 10px; box-shadow: 0 4px 20px rgba(0,0,0,0.5); }
+  .lightbox-bar { display: flex; gap: 10px; margin-top: 14px; }
+
+  .toast {
+    position: fixed; bottom: 76px; left: 50%; transform: translateX(-50%);
+    background: #0f172a; color: #fff; padding: 8px 16px; border-radius: 20px;
+    font-size: 12.5px; font-weight: 600; z-index: 1300; opacity: 0; pointer-events: none; transition: opacity 0.25s;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<div class="topbar" id="topbar">
+  <div class="topbar-row">
+    <div class="brand">
+      <div class="brand-dot"></div>
+      <div style="min-width:0;">
+        <div style="display:flex; align-items:center; gap:5px;">
+          <h1 id="projectTitleDisplay" onclick="openProjectModal()" style="cursor:pointer;">KHU VỰC (0) ▾</h1>
+        </div>
+        <span id="roleSubtitle">Chế độ Nhân viên thi công</span>
+      </div>
+    </div>
+    <div class="role-switch-group">
+      <button class="role-btn" id="cloudSyncBtn" onclick="manualCloudPull()" title="Đồng bộ dữ liệu Cloud">🔥 Offline</button>
+      <button class="role-btn" id="roleToggleBtn" onclick="toggleRoleMode()">👷 Nhân viên</button>
+    </div>
+  </div>
+  <div class="kpi-grid">
+    <div class="kpi-box">
+      <div class="kpi-val" id="kpiTotal">0</div>
+      <div class="kpi-lbl">Tổng trụ</div>
+    </div>
+    <div class="kpi-box success">
+      <div class="kpi-val" id="kpiDone">0</div>
+      <div class="kpi-lbl">Đã xong</div>
+    </div>
+    <div class="kpi-box danger">
+      <div class="kpi-val" id="kpiPend">0</div>
+      <div class="kpi-lbl">Tồn đọng</div>
+    </div>
+    <div class="kpi-box">
+      <div class="kpi-val" id="kpiPct">0%</div>
+      <div class="kpi-lbl">Tiến độ</div>
+    </div>
+  </div>
+</div>
+
+<div class="control-deck" id="controlDeck">
+  <div class="search-wrap">
+    <div class="search-box">
+      <span class="search-icon">🔍</span>
+      <input type="text" id="searchInput" placeholder="Tìm trụ (T14), IP, Port, đường, SN..." oninput="onSearchInput()" />
+      <button class="clear-btn" id="clearSearch" onclick="clearSearch()">✕</button>
+    </div>
+    <button class="gps-btn" id="gpsSortBtn" onclick="toggleGpsSort()">📍 Gần tôi</button>
+  </div>
+  <div class="chips-scroll">
+    <select id="routeSelect" class="route-select" onchange="renderAll()">
+      <option value="ALL">Tất cả tuyến</option>
+    </select>
+    <button class="chip todo active" id="chipPending" onclick="setStatusMode('PENDING')">⚠️ Tồn đọng (<span id="cntPend">0</span>)</button>
+    <button class="chip" id="chipAll" onclick="setStatusMode('ALL')">Tất cả (<span id="cntAll">0</span>)</button>
+    <button class="chip done" id="chipDone" onclick="setStatusMode('DONE')">✅ Đã xong (<span id="cntDone">0</span>)</button>
+  </div>
+</div>
+
+<div id="viewList" class="view active">
+  <div class="worker-bar">
+    <div style="font-size:12px; font-weight:700; color:#1e3a8a;">👷 Nhân viên thực hiện:</div>
+    <div style="display:flex; gap:6px; align-items:center;">
+      <select id="activeStaffSelect" onchange="onStaffChange()"></select>
+      <label style="font-size:11.5px; font-weight:600; color:#1e40af; display:flex; align-items:center; gap:3px;">
+        <input type="checkbox" id="filterMyTask" onchange="renderAll()" /> Việc của tôi
+      </label>
+    </div>
+  </div>
+  <div id="nextBannerSlot"></div>
+  <div class="list-wrap" id="listContainer"></div>
+</div>
+
+<div id="viewMap" class="view">
+  <div id="mapWrap">
+    <div id="mapContainer"></div>
+    <button class="map-fab" onclick="locateMeOnMap()">🎯 Vị trí của tôi</button>
+    <button class="map-fab" id="mapDropPinBtn" style="left:auto; right:12px; background:#6d28d9; color:#fff; border-color:#6d28d9;" onclick="toggleMapPinDrop()">📍 Chấm trụ mới</button>
+  </div>
+</div>
+
+<div id="viewMatReq" class="view">
+  <div class="panel-card">
+    <h3>
+      <span>📦 Phiếu đề xuất vật tư hiện trường</span>
+      <button class="act-btn act-mat" style="padding:6px 11px;" onclick="openMatModal('')">+ Tạo đề xuất</button>
+    </h3>
+    <div style="font-size:12px; color:var(--muted); margin-bottom:10px;">
+      Thợ tạo phiếu đề xuất vật tư phát sinh theo từng trụ. Quản lý duyệt cấp phát và copy gửi kho/Zalo.
+    </div>
+    <div id="reqListContainer"></div>
+  </div>
+
+  <div class="panel-card">
+    <h3>🧰 Thống kê vật tư còn thiếu theo danh sách trụ</h3>
+    <div id="matSummaryList"></div>
+  </div>
+</div>
+
+<div id="viewAdmin" class="view">
+  <div id="adminLockedBox" class="panel-card admin-card">
+    <h3>🔒 Khu vực dành cho Quản lý dự án</h3>
+    <p style="font-size:12.5px; color:var(--muted); margin:0 0 10px;">
+      Chuyển sang chế độ <b>Quản lý</b> (mật khẩu mặc định: <b>1234</b>) để mở khóa quyền thêm/sửa/xóa trụ, điều phối thợ, duyệt vật tư và đồng bộ dữ liệu.
+    </p>
+    <button class="act-btn act-admin" style="width:100%; padding:10px;" onclick="promptAdminLogin()">🔑 Đăng nhập quyền Quản lý</button>
+  </div>
+
+  <div id="adminUnlockedPanel" style="display:none;">
+    <div class="panel-card admin-card">
+      <h3>
+        <span>👑 Bảng điều hành Quản lý</span>
+        <button class="act-btn act-reopen" style="padding:5px 10px;" onclick="logoutAdmin()">Thoát Quản lý</button>
+      </h3>
+      <button class="act-btn" style="width:100%; padding:11px; margin-bottom:8px; background:linear-gradient(135deg,#0f4c81,#0284c7); color:#fff; font-size:12.5px;" onclick="openProjectModal()">🗺️ Nhập bản đồ khu vực mới / Chuyển dự án</button>
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px; margin-bottom:10px;">
+        <button class="act-btn act-admin" style="padding:10px;" onclick="openPoleAdminModal(null)">➕ Thêm trụ mới</button>
+        <button class="act-btn act-nav" style="padding:10px;" onclick="openStaffManager()">👷 Quản lý nhân sự</button>
+      </div>
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px; margin-bottom:8px;">
+        <button class="act-btn act-done" style="padding:10px;" onclick="exportCSV()">📥 Xuất Excel (.CSV)</button>
+        <button class="act-btn act-mat" style="padding:10px;" onclick="openSyncModal()">🔄 Đồng bộ Zalo/JSON</button>
+      </div>
+      <button class="act-btn" style="width:100%; padding:10px; background:#0284c7; color:#fff;" onclick="openCloudConfigModal()">🔥 Cấu hình đồng bộ Real-Time Firebase</button>
+      <div style="margin-top:8px; display:flex; justify-content:space-between; align-items:center;">
+        <button class="act-btn act-reopen" style="font-size:11px; padding:6px 10px;" onclick="changeAdminPin()">🔑 Đổi mã PIN</button>
+        <button class="act-btn act-danger" style="font-size:11px; padding:6px 10px;" onclick="resetAllData()">⚠️ Khôi phục dữ liệu gốc</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel-card">
+    <h3>📤 Gửi báo cáo tiến độ & vật tư cuối ngày</h3>
+    <p style="font-size:12px; color:var(--muted); margin:0 0 10px;">
+      Nhân viên bấm nút bên dưới để xuất file báo cáo hoặc sao chép gói dữ liệu gửi qua Zalo cho Quản lý cập nhật tổng hợp.
+    </p>
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px; margin-bottom:8px;">
+      <button class="act-btn act-done" style="padding:10px;" onclick="exportCSV()">📥 Tải file Excel (CSV)</button>
+      <button class="act-btn act-nav" style="padding:10px;" onclick="openSyncModal()">📲 Gửi mã đồng bộ Zalo</button>
+    </div>
+    <button class="act-btn act-admin" style="width:100%; padding:10px;" onclick="exportPhotoReportHTML()">🖼️ Xuất hồ sơ ảnh nghiệm thu (In PDF / Gửi Zalo)</button>
+  </div>
+
+  <div class="panel-card">
+    <h3>📊 Tiến độ nghiệm thu theo Tuyến</h3>
+    <div id="routeProgressList"></div>
+  </div>
+
+  <div class="panel-card">
+    <h3>📞 Danh bạ Ban điều hành các Ấp</h3>
+    <div id="contactList"></div>
+  </div>
+</div>
+
+<div class="tabbar">
+  <div class="tab-btn active" id="tabList" onclick="switchTab('List')">
+    <span class="tab-ico">📋</span>
+    <span>Công việc</span>
+  </div>
+  <div class="tab-btn" id="tabMap" onclick="switchTab('Map')">
+    <span class="tab-ico">🗺️</span>
+    <span>Bản đồ</span>
+  </div>
+  <div class="tab-btn" id="tabMatReq" onclick="switchTab('MatReq')">
+    <span class="tab-ico">📦</span>
+    <span>Đề xuất vật tư</span>
+    <span class="badge-dot" id="reqBadge" style="display:none;">0</span>
+  </div>
+  <div class="tab-btn" id="tabAdmin" onclick="switchTab('Admin')">
+    <span class="tab-ico">👑</span>
+    <span>Quản lý</span>
+  </div>
+</div>
+
+<div class="sheet-bg" id="workerModal" onclick="if(event.target===this) closeModal('workerModal')">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <h3 id="wModalTitle">Cập nhật tiến độ thi công</h3>
+    <input type="hidden" id="wTru" />
+    <div class="fgroup">
+      <label>📸 Ảnh báo cáo nghiệm thu (Tự động đóng dấu Trụ + Giờ + GPS)</label>
+      <div class="cam-capture-box">
+        <div class="cam-btn-row">
+          <label class="cam-trigger">
+            📷 Chụp ảnh ngay
+            <input type="file" accept="image/*" capture="environment" style="display:none;" onchange="handlePolePhoto(event, 'worker')" />
+          </label>
+          <label class="cam-trigger gallery">
+            🖼️ Chọn từ thư viện
+            <input type="file" accept="image/*" multiple style="display:none;" onchange="handlePolePhoto(event, 'worker')" />
+          </label>
+        </div>
+        <div class="photo-strip" id="wPhotoPreview"></div>
+      </div>
+    </div>
+    <div class="fgroup">
+      <label>Trạng thái công việc</label>
+      <select id="wPending">
+        <option value="false">✅ Đã hoàn thành nghiệm thu</option>
+        <option value="true">⚠️ Còn tồn đọng / Chưa xong</option>
+      </select>
+    </div>
+    <div class="fgroup">
+      <label>Chạm chọn nhanh hạng mục đã làm / còn thiếu</label>
+      <div class="quick-tags">
+        <span class="qtag" onclick="addWStatus('Đã lắp cổ dê')">+ Đã lắp cổ dê</span>
+        <span class="qtag" onclick="addWStatus('Đã test dây OK')">+ Đã test dây OK</span>
+        <span class="qtag" onclick="addWStatus('Đã gắn bản mã PTZ')">+ Đã gắn bản mã PTZ</span>
+        <span class="qtag" onclick="addWStatus('Đã lắp tay vươn')">+ Đã lắp tay vươn</span>
+        <span class="qtag" onclick="addWStatus('Thiếu cổ dê')">Thiếu cổ dê</span>
+        <span class="qtag" onclick="addWStatus('Chưa test dây')">Chưa test dây</span>
+      </div>
+      <input type="text" id="wStatus" placeholder="Ghi rõ tình trạng hiện tại..." />
+    </div>
+    <div class="two-col">
+      <div class="fgroup">
+        <label>Địa chỉ IP Camera</label>
+        <input type="text" id="wIP" placeholder="VD: 192.168.1.101" inputmode="decimal" />
+      </div>
+      <div class="fgroup">
+        <label>Port (HTTP / RTSP / SDK)</label>
+        <input type="text" id="wPort" placeholder="VD: 80 hoặc 37777, 554" />
+      </div>
+    </div>
+    <div class="fgroup">
+      <label>Serial Number (SN) thực tế trên trụ</label>
+      <textarea id="wSN" rows="2"></textarea>
+    </div>
+    <div class="fgroup">
+      <label>Ghi chú hiện trường của nhân viên</label>
+      <input type="text" id="wNote" placeholder="VD: Đã đấu nguồn tủ R, cam lên hình tốt..." />
+    </div>
+    <div style="display:grid; grid-template-columns: 1fr 1.6fr; gap:8px; margin-top:14px;">
+      <button class="act-btn act-reopen" onclick="closeModal('workerModal')">Đóng</button>
+      <button class="act-btn act-done" onclick="saveWorkerUpdate()">💾 Lưu tiến độ</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet-bg" id="matModal" onclick="if(event.target===this) closeModal('matModal')">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <h3>📦 Tạo phiếu đề xuất vật tư</h3>
+    <div class="two-col">
+      <div class="fgroup">
+        <label>Mã trụ liên quan</label>
+        <input type="text" id="mTru" placeholder="VD: T14 hoặc Chung" />
+      </div>
+      <div class="fgroup">
+        <label>Người đề xuất</label>
+        <input type="text" id="mStaff" readonly style="background:#f1f5f9;" />
+      </div>
+    </div>
+    <div class="fgroup">
+      <label>Chọn nhanh loại vật tư</label>
+      <div class="quick-tags">
+        <span class="qtag" onclick="pickMat('Cổ dê inox (bộ)')">+ Cổ dê</span>
+        <span class="qtag" onclick="pickMat('Bản mã PTZ')">+ Bản mã PTZ</span>
+        <span class="qtag" onclick="pickMat('Tay vươn 2m')">+ Tay vươn 2m</span>
+        <span class="qtag" onclick="pickMat('Tay vươn 4m')">+ Tay vươn 4m</span>
+        <span class="qtag" onclick="pickMat('Dây mạng Cat6 (mét)')">+ Dây mạng</span>
+        <span class="qtag" onclick="pickMat('Dây điện 2x1.5 (mét)')">+ Dây điện</span>
+        <span class="qtag" onclick="pickMat('Nguồn 12V / PoE')">+ Nguồn/PoE</span>
+        <span class="qtag" onclick="pickMat('Hộp kỹ thuật / Tủ')">+ Tủ/Hộp</span>
+      </div>
+      <input type="text" id="mItem" placeholder="Tên vật tư cần đề xuất..." />
+    </div>
+    <div class="two-col">
+      <div class="fgroup">
+        <label>Số lượng & Đơn vị</label>
+        <input type="text" id="mQty" placeholder="VD: 10 cái / 50m" />
+      </div>
+      <div class="fgroup">
+        <label>Mức độ ưu tiên</label>
+        <select id="mUrgency">
+          <option value="Gấp (Cần ngay)">🔴 Gấp (Cần ngay)</option>
+          <option value="Bình thường">🟡 Bình thường</option>
+        </select>
+      </div>
+    </div>
+    <div class="fgroup">
+      <label>Lý do / Ghi chú vị trí giao</label>
+      <input type="text" id="mReason" placeholder="VD: Trụ đường kính lớn thiếu cổ dê..." />
+    </div>
+    <div style="display:grid; grid-template-columns: 1fr 1.6fr; gap:8px; margin-top:14px;">
+      <button class="act-btn act-reopen" onclick="closeModal('matModal')">Hủy</button>
+      <button class="act-btn act-mat" onclick="submitMatRequest()">📨 Gửi đề xuất vật tư</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet-bg" id="adminPoleModal" onclick="if(event.target===this) closeModal('adminPoleModal')">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <h3 id="aModalTitle" style="color:var(--admin);">👑 Quản lý chỉnh sửa thông tin trụ</h3>
+    <input type="hidden" id="aOrigTru" />
+    <div class="two-col">
+      <div class="fgroup">
+        <label>Mã trụ (*)</label>
+        <input type="text" id="aTru" placeholder="VD: T123" />
+      </div>
+      <div class="fgroup">
+        <label>Ấp / Khu vực (*)</label>
+        <input type="text" id="aAp" placeholder="VD: An Bình" />
+      </div>
+    </div>
+    <div class="fgroup">
+      <label>Tuyến đường / Cụm khu vực</label>
+      <input type="text" id="aRoute" list="routeSuggestions" placeholder="VD: TUYẾN 1: TRUNG TÂM..." />
+      <datalist id="routeSuggestions"></datalist>
+    </div>
+    <div class="fgroup">
+      <label>Địa điểm lắp đặt (*)</label>
+      <input type="text" id="aDiaDiem" placeholder="VD: Ngã 4 - Đường Số 16..." />
+    </div>
+    <div class="two-col">
+      <div class="fgroup">
+        <label>Vĩ độ (Lat)</label>
+        <input type="number" step="any" id="aLat" placeholder="10.480000" />
+      </div>
+      <div class="fgroup">
+        <label>Kinh độ (Lon)</label>
+        <input type="number" step="any" id="aLon" placeholder="107.215000" />
+      </div>
+    </div>
+    <button type="button" class="act-btn act-nav" style="width:100%; margin-bottom:10px; padding:7px;" onclick="fillCurrentGpsToAdminForm()">📍 Lấy tọa độ GPS hiện tại của tôi</button>
+    <div class="two-col">
+      <div class="fgroup">
+        <label>Phân công nhân viên</label>
+        <select id="aDonVi"></select>
+      </div>
+      <div class="fgroup">
+        <label>Loại Tủ & Tay cần</label>
+        <input type="text" id="aTuTayCan" placeholder="VD: R | 1x4m" />
+      </div>
+    </div>
+    <div class="two-col">
+      <div class="fgroup">
+        <label>Trạng thái</label>
+        <select id="aPending">
+          <option value="false">✅ Đã xong</option>
+          <option value="true">⚠️ Tồn đọng</option>
+        </select>
+      </div>
+      <div class="fgroup">
+        <label>Chi tiết tồn đọng</label>
+        <input type="text" id="aStatus" placeholder="VD: Thiếu cổ dê" />
+      </div>
+    </div>
+    <div class="two-col">
+      <div class="fgroup">
+        <label>Địa chỉ IP Camera</label>
+        <input type="text" id="aIP" placeholder="VD: 192.168.1.101" inputmode="decimal" />
+      </div>
+      <div class="fgroup">
+        <label>Port (HTTP / RTSP / SDK)</label>
+        <input type="text" id="aPort" placeholder="VD: 80 / 37777 / 554" />
+      </div>
+    </div>
+    <div class="fgroup">
+      <label>Serial Number (SN)</label>
+      <textarea id="aSN" rows="2"></textarea>
+    </div>
+    <div class="fgroup">
+      <label>📸 Ảnh hiện trường / Nghiệm thu trụ</label>
+      <div class="cam-capture-box">
+        <div class="cam-btn-row">
+          <label class="cam-trigger">
+            📷 Chụp ảnh
+            <input type="file" accept="image/*" capture="environment" style="display:none;" onchange="handlePolePhoto(event, 'admin')" />
+          </label>
+          <label class="cam-trigger gallery">
+            🖼️ Thư viện ảnh
+            <input type="file" accept="image/*" multiple style="display:none;" onchange="handlePolePhoto(event, 'admin')" />
+          </label>
+        </div>
+        <div class="photo-strip" id="aPhotoPreview"></div>
+      </div>
+    </div>
+    <div class="fgroup">
+      <label>Ghi chú kỹ thuật</label>
+      <input type="text" id="aGhiChu" />
+    </div>
+    <div style="display:flex; gap:8px; margin-top:14px;">
+      <button class="act-btn act-danger" id="aDeleteBtn" style="flex:0.7;" onclick="deletePoleAdmin()">🗑️ Xóa</button>
+      <button class="act-btn act-reopen" style="flex:0.8;" onclick="closeModal('adminPoleModal')">Hủy</button>
+      <button class="act-btn act-admin" style="flex:1.4;" onclick="savePoleAdmin()">💾 Lưu cấu hình trụ</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet-bg" id="staffModal" onclick="if(event.target===this) closeModal('staffModal')">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <h3 style="color:var(--admin);">👷 Quản lý danh sách nhân viên thi công</h3>
+    <div style="display:flex; gap:6px; margin-bottom:12px;">
+      <input type="text" id="newStaffName" placeholder="Nhập tên nhân viên mới (VD: TRÍ, NAM...)" style="flex:1; padding:9px; border:1.5px solid var(--border); border-radius:9px;" />
+      <button class="act-btn act-admin" style="padding:0 14px;" onclick="addStaff()">+ Thêm</button>
+    </div>
+    <div id="staffListBox"></div>
+    <button class="act-btn act-reopen" style="width:100%; margin-top:12px; padding:10px;" onclick="closeModal('staffModal')">Đóng</button>
+  </div>
+</div>
+
+<div class="sheet-bg" id="syncModal" onclick="if(event.target===this) closeModal('syncModal')">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <h3>🔄 Đồng bộ dữ liệu Tiến độ & Đề xuất vật tư</h3>
+    <p style="font-size:12px; color:var(--muted); margin:0 0 8px;">
+      <b>1. Xuất gửi đi:</b> Bấm Copy mã đồng bộ bên dưới và dán gửi qua Zalo cho Quản lý/Nhóm.<br/>
+      <b>2. Nạp dữ liệu nhận được:</b> Dán mã đồng bộ nhận từ Zalo vào ô dưới rồi bấm <b>Nạp & Hợp nhất</b>.
+    </p>
+    <div class="fgroup">
+      <textarea id="syncPayloadBox" rows="5" placeholder="Dán mã đồng bộ tại đây hoặc bấm Tạo mã xuất..."></textarea>
+    </div>
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
+      <button class="act-btn act-nav" style="padding:10px;" onclick="generateSyncCode()">📋 Tạo & Copy mã gửi Zalo</button>
+      <button class="act-btn act-done" style="padding:10px;" onclick="importSyncCode()">📥 Nạp & Hợp nhất dữ liệu</button>
+    </div>
+    <button class="act-btn act-reopen" style="width:100%; margin-top:8px; padding:9px;" onclick="closeModal('syncModal')">Đóng</button>
+  </div>
+</div>
+
+<div class="sheet-bg" id="cloudModal" onclick="if(event.target===this) closeModal('cloudModal')">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <h3 style="color:#ea580c;">🔥 Kết nối đồng bộ Real-Time (Firebase)</h3>
+    <p style="font-size:12px; color:var(--muted); margin:0 0 10px; line-height:1.45;">
+      Dán đường link <b>Firebase Realtime Database URL</b> (dạng <code>https://ten-du-an-default-rtdb.firebaseio.com</code>) vào bên dưới. Mọi thao tác sẽ đồng bộ theo khu vực đang chọn trên toàn bộ thiết bị.
+    </p>
+    <div class="fgroup">
+      <label>Firebase Realtime Database URL</label>
+      <input type="url" id="cloudUrlInput" placeholder="https://camera-long-dien-default-rtdb.firebaseio.com" />
+    </div>
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px; margin-bottom:8px;">
+      <button class="act-btn act-done" style="padding:10px;" onclick="saveCloudUrl()">💾 Lưu & Kết nối</button>
+      <button class="act-btn act-nav" style="padding:10px;" onclick="pushAllToCloud()">⬆️ Đẩy khu vực lên Firebase</button>
+    </div>
+    <button class="act-btn act-mat" style="width:100%; padding:10px; margin-bottom:8px;" onclick="copyMagicShareLink()">🔗 Copy link tự động kết nối gửi nhóm Zalo</button>
+    <button class="act-btn act-reopen" style="width:100%; padding:9px;" onclick="closeModal('cloudModal')">Đóng</button>
+  </div>
+</div>
+
+<div class="sheet-bg" id="projectModal" onclick="if(event.target===this) closeModal('projectModal')">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <h3 style="color:#0f4c81;">🗺️ Quản lý Khu vực & Nhập bản đồ mới</h3>
+
+    <div class="fgroup">
+      <label>Chọn khu vực / dự án đang làm việc</label>
+      <div id="projectListBox" style="max-height:160px; overflow-y:auto; border:1px solid var(--border); border-radius:10px; padding:4px;"></div>
+    </div>
+
+    <div style="border-top:2px dashed #cbd5e1; margin:12px 0; padding-top:12px;">
+      <div style="font-size:13px; font-weight:800; color:#0284c7; margin-bottom:8px;">➕ TẠO / NHẬP BẢN ĐỒ KHU VỰC MỚI</div>
+
+      <div class="two-col">
+        <div class="fgroup">
+          <label>Tên khu vực / Xã / Dự án (*)</label>
+          <input type="text" id="newProjName" placeholder="VD: Đất Đỏ - Phước Hải" />
+        </div>
+        <div class="fgroup">
+          <label>Chế độ nhập</label>
+          <select id="importMode">
+            <option value="NEW_PROJ">Tạo khu vực riêng mới</option>
+            <option value="APPEND_CUR">Gộp thêm vào khu vực hiện tại</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="fgroup">
+        <label>Cách 1: Nhập từ file Excel (.xlsx, .xls) hoặc CSV</label>
+        <label class="cam-trigger" style="background:#0f4c81; width:100%; padding:10px;">
+          📂 Chọn file Excel / CSV tọa độ trụ
+          <input type="file" accept=".xlsx,.xls,.csv" style="display:none;" onchange="handleExcelAreaImport(event)" />
+        </label>
+        <div style="font-size:11px; color:var(--muted); margin-top:4px;">
+          Tự động nhận diện các cột: <b>TRỤ, ẤP, ĐỊA ĐIỂM, TỌA ĐỘ (Lat, Lon), ĐƠN VỊ, TỦ, SN, GHI CHÚ</b> và tự gom tuyến gần nhau.
+        </div>
+      </div>
+
+      <div class="fgroup">
+        <label>Cách 2: Dán nhanh danh sách tọa độ (Mỗi dòng 1 trụ)</label>
+        <textarea id="pasteAreaText" rows="4" placeholder="Định dạng: MãTrụ | Ấp | Địa điểm | Lat, Lon | Tổ&#10;VD:&#10;T1 | Phước Hải | Ngã 4 Chợ Phước Hải | 10.4215, 107.2841 | TÚ&#10;T2 | Lộc An | Cổng chào Lộc An | 10.4512, 107.3105 | KHANG"></textarea>
+        <button class="act-btn act-done" style="width:100%; margin-top:6px; padding:10px;" onclick="importFromPastedText()">🗺️ Tạo bản đồ từ danh sách dán</button>
+      </div>
+
+      <div class="fgroup" style="margin-bottom:0;">
+        <label>Cách 3: Tạo bản đồ trống để chấm điểm trực tiếp trên GPS</label>
+        <button class="act-btn act-admin" style="width:100%; padding:10px;" onclick="createEmptyAreaProject()">📍 Tạo khu vực trống & Mở bản đồ chấm trụ</button>
+      </div>
+    </div>
+
+    <button class="act-btn act-reopen" style="width:100%; margin-top:12px; padding:9px;" onclick="closeModal('projectModal')">Đóng</button>
+  </div>
+</div>
+
+<div class="lightbox-bg" id="photoLightbox" onclick="if(event.target===this) closeLightbox()">
+  <img id="lightboxImg" src="" alt="Ảnh nghiệm thu" />
+  <div id="lightboxCaption" style="color:#e2e8f0; font-size:12px; margin-top:8px; text-align:center;"></div>
+  <div class="lightbox-bar">
+    <a id="lightboxDownload" class="act-btn act-done" style="padding:9px 16px;" download="anh_nghiem_thu.jpg">⬇️ Lưu ảnh về máy</a>
+    <button class="act-btn act-reopen" style="padding:9px 16px;" onclick="closeLightbox()">✕ Đóng</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const INITIAL_POLES = [
+  {"stt": 1, "tru": "T81", "ap": "Long Nguyên", "diadiem": "Gỏi Cá Đục (Miếu ông hổ)", "lat": 10.486123, "lon": 107.196694, "tu": "R", "donvi": "TÚ", "status": "(chưa test dây)", "pending": true, "sn": "AN: CH10A35PAG31BBC; PTZ: CH10A34PAN47A1D", "ghichu": "", "route": "TUYẾN 1: CỬA NGÕ TÂY BẮC", "an": 1, "ptz": 1, "bs": 0, "taycan": "1x6m", "ngay": "2026-11-04", "contact": "Đài ANCS - 0792039285", "workerNote": "", "updatedAt": "", "updatedBy": "", "ip": "", "port": "", "camUser": "", "photos": []},
+  {"stt": 2, "tru": "T80", "ap": "Long Nguyên", "diadiem": "Chùa Long Quy", "lat": 10.487155, "lon": 107.201775, "tu": "R", "donvi": "TÚ", "status": "Đã xong", "pending": false, "sn": "AN: CH0E45FPAGF8121; PTZ: CH0E44CPANA1349", "ghichu": "", "route": "TUYẾN 1: CỬA NGÕ TÂY BẮC", "an": 1, "ptz": 1, "bs": 0, "taycan": "1x6m", "ngay": "2026-11-04", "contact": "Đài ANCS - 0792039285", "workerNote": "", "updatedAt": "", "updatedBy": "", "ip": "", "port": "", "camUser": "", "photos": []}
+];
+
+const CONTACTS = {
+  "Long Tân": "Chú Thanh - 0918362741",
+  "Long Bình": "Chú Hùng - 0909018818",
+  "An Bình": "A Dàng - 0901640434",
+  "An Thạnh": "Anh Cường - 0782111229",
+  "An Phước": "Anh Ngọc - 0798281276",
+  "An Hòa": "Chị Phương - 0918921286",
+  "An Lộc": "Anh Thanh - 0909861337",
+  "An Phú": "Anh Phước - 0901667854",
+  "An Lạc": "Chị Hà - 0888603978",
+  "Long Hiệp": "Tiến ANCS - 0705156014",
+  "Long An": "Chú Em - 0907280109",
+  "Long Nguyên": "Đài ANCS - 0792039285",
+  "Long Lâm": "Duy ANCS - 0762206954",
+  "Long Liên": "Đạt - 0792709524",
+  "Long Phượng": "Quang - 0763420049",
+  "Phước Trung": "Chú Quang - 0938566587"
+};
+
+const DEFAULT_STAFF = ['TÚ', 'KHANG', 'TRÍ', 'TỔ CHUNG'];
+
+const KEYS = {
+  STAFF: 'ld_erp_staff_v9',
+  PIN: 'ld_erp_pin_v9',
+  CUR_STAFF: 'ld_erp_cur_staff_v9',
+  PROJECTS: 'ld_erp_projects_v9',
+  CUR_PROJ: 'ld_erp_cur_proj_v9',
+  FB_URL: 'ld_erp_firebase_url_v9'
+};
+
+const ROUTE_COLORS = {
+  'TUYẾN 1: CỬA NGÕ TÂY BẮC': '#2563eb',
+  'TUYẾN 2: TRUNG TÂM THỊ TRẤN LONG ĐIỀN': '#7c3aed',
+  'TUYẾN 3: TRỤC ĐƯỜNG SỐ 16 – BÙI CÔNG MINH – NGUYỄN VĂN TRỖI': '#0891b2',
+  'TUYẾN 4: KHU VỰC AN NGÃI': '#16a34a',
+  'TUYẾN 5: TRỤC PHÍA NAM – TL44A – CHỢ BẾN – KCN AN NGÃI': '#ea580c',
+  'TUYẾN 6: KHU VỰC AN NHỨT': '#854d0e',
+  'TUYẾN 7: KHU VỰC TAM PHƯỚC – LONG MỸ': '#db2777'
+};
+const PALETTE = ['#2563eb', '#7c3aed', '#0891b2', '#16a34a', '#ea580c', '#854d0e', '#db2777', '#0f766e'];
+
+const IDB_NAME = 'FieldOpsCameraDB';
+const IDB_STORE = 'state';
+let idbInstance = null;
+
+function openIDB() {
+  return new Promise((resolve) => {
+    if (idbInstance) return resolve(idbInstance);
+    if (!('indexedDB' in window)) return resolve(null);
+    const req = indexedDB.open(IDB_NAME, 1);
+    req.onupgradeneeded = (e) => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains(IDB_STORE)) {
+        db.createObjectStore(IDB_STORE);
+      }
+    };
+    req.onsuccess = (e) => {
+      idbInstance = e.target.result;
+      resolve(idbInstance);
+    };
+    req.onerror = () => resolve(null);
+  });
+}
+
+async function idbSet(key, val) {
+  const db = await openIDB();
+  if (!db) return;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      tx.objectStore(IDB_STORE).put(val, key);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+    } catch (e) { resolve(false); }
+  });
+}
+
+async function idbGet(key) {
+  const db = await openIDB();
+  if (!db) return null;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(IDB_STORE, 'readonly');
+      const req = tx.objectStore(IDB_STORE).get(key);
+      req.onsuccess = () => resolve(req.result ?? null);
+      req.onerror = () => resolve(null);
+    } catch (e) { resolve(null); }
+  });
+}
+
+function loadJSON(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw) return JSON.parse(raw);
+  } catch (e) {}
+  return JSON.parse(JSON.stringify(fallback));
+}
+
+let staffList = loadJSON(KEYS.STAFF, DEFAULT_STAFF);
+let adminPin = localStorage.getItem(KEYS.PIN) || '1234';
+let currentStaff = localStorage.getItem(KEYS.CUR_STAFF) || staffList[0] || 'TÚ';
+let isAdmin = false;
+
+let projects = loadJSON(KEYS.PROJECTS, null);
+if (!Array.isArray(projects) || projects.length === 0) {
+  projects = [{
+    id: 'long_dien_goc',
+    name: 'Long Điền',
+    createdAt: '2026-11-26',
+    poles: INITIAL_POLES,
+    reqs: []
+  }];
+}
+let currentProjectId = localStorage.getItem(KEYS.CUR_PROJ) || projects[0].id;
+if (!projects.some(pr => pr.id === currentProjectId)) {
+  currentProjectId = projects[0].id;
+}
+
+let poles = [];
+let matRequests = [];
+let tempPhotos = [];
+let mapPinDropMode = false;
+
+let statusMode = 'PENDING';
+let sortByGps = false;
+let userPos = null;
+let map = null;
+let markerLayer = null;
+let userMarker = null;
+
+let fbUrl = (localStorage.getItem(KEYS.FB_URL) || '').replace(/\/+$/, '');
+let fbEventSource = null;
+
+function getRouteColor(routeName) {
+  if (ROUTE_COLORS[routeName]) return ROUTE_COLORS[routeName];
+  let hash = 0;
+  for (let i = 0; i < (routeName || '').length; i++) {
+    hash = (hash * 31 + routeName.charCodeAt(i)) >>> 0;
+  }
+  return PALETTE[hash % PALETTE.length];
+}
+
+function loadActiveProjectIntoState() {
+  const pr = projects.find(x => x.id === currentProjectId) || projects[0];
+  currentProjectId = pr.id;
+  poles = Array.isArray(pr.poles) ? pr.poles : [];
+  matRequests = Array.isArray(pr.reqs) ? pr.reqs : [];
+  const titleEl = document.getElementById('projectTitleDisplay');
+  if (titleEl) titleEl.innerText = `${pr.name} (${poles.length}) ▾`;
+  rebuildRouteDropdowns();
+}
+
+function saveAll() {
+  const idx = projects.findIndex(x => x.id === currentProjectId);
+  if (idx !== -1) {
+    projects[idx].poles = poles;
+    projects[idx].reqs = matRequests;
+  }
+  idbSet(KEYS.PROJECTS, projects);
+  idbSet(KEYS.CUR_PROJ, currentProjectId);
+
+  try {
+    localStorage.setItem(KEYS.CUR_PROJ, currentProjectId);
+    localStorage.setItem(KEYS.STAFF, JSON.stringify(staffList));
+    localStorage.setItem(KEYS.CUR_STAFF, currentStaff);
+    localStorage.setItem(KEYS.PROJECTS, JSON.stringify(projects));
+  } catch (e) {
+    try {
+      const leanProjects = projects.map(pr => ({
+        ...pr,
+        poles: (pr.poles || []).map(p => ({ ...p, photos: [] }))
+      }));
+      localStorage.setItem(KEYS.PROJECTS, JSON.stringify(leanProjects));
+      showToast('💾 Đã lưu ảnh vào bộ nhớ lớn IndexedDB');
+    } catch (e2) {}
+  }
+
+  const pr = projects[idx];
+  const titleEl = document.getElementById('projectTitleDisplay');
+  if (titleEl && pr) titleEl.innerText = `${pr.name} (${poles.length}) ▾`;
+  rebuildRouteDropdowns();
+}
+
+function rebuildRouteDropdowns() {
+  const routes = [...new Set(poles.map(p => p.route).filter(Boolean))];
+  const rSel = document.getElementById('routeSelect');
+  if (rSel) {
+    const prev = rSel.value;
+    rSel.innerHTML = `<option value="ALL">Tất cả (${routes.length} tuyến)</option>` +
+      routes.map(r => `<option value="${escapeAttr(r)}">${escapeHtml(r)}</option>`).join('');
+    if (routes.includes(prev)) rSel.value = prev;
+  }
+  const dList = document.getElementById('routeSuggestions');
+  if (dList) {
+    dList.innerHTML = routes.map(r => `<option value="${escapeAttr(r)}">`).join('');
+  }
+}
+
+function escapeHtml(s) {
+  return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function escapeAttr(s) {
+  return String(s ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+}
+
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.innerText = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+function nowStr() {
+  const d = new Date();
+  return d.toLocaleTimeString('vi-VN', {hour:'2-digit', minute:'2-digit'}) + ' ' + d.toLocaleDateString('vi-VN');
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+}
+
+function toggleRoleMode() {
+  if (isAdmin) logoutAdmin();
+  else promptAdminLogin();
+}
+
+function promptAdminLogin() {
+  const pin = prompt('Nhập mã PIN Quản lý (Mặc định: 1234):');
+  if (pin === null) return;
+  if (pin === adminPin) {
+    isAdmin = true;
+    applyRoleUI();
+    showToast('👑 Đã bật quyền Quản lý');
+  } else {
+    showToast('❌ Sai mã PIN Quản lý!');
+  }
+}
+
+function logoutAdmin() {
+  isAdmin = false;
+  mapPinDropMode = false;
+  const dropBtn = document.getElementById('mapDropPinBtn');
+  if (dropBtn) {
+    dropBtn.style.background = '#6d28d9';
+    dropBtn.innerText = '📍 Chấm trụ mới';
+  }
+  applyRoleUI();
+  showToast('👷 Đã chuyển về chế độ Nhân viên');
+}
+
+function changeAdminPin() {
+  const np = prompt('Nhập mã PIN Quản lý mới (ít nhất 4 ký tự):');
+  if (np && np.trim().length >= 4) {
+    adminPin = np.trim();
+    localStorage.setItem(KEYS.PIN, adminPin);
+    showToast('✅ Đã đổi mã PIN Quản lý');
+  }
+}
+
+function applyRoleUI() {
+  const topbar = document.getElementById('topbar');
+  const btn = document.getElementById('roleToggleBtn');
+  const sub = document.getElementById('roleSubtitle');
+  if (isAdmin) {
+    topbar.classList.add('admin-mode');
+    btn.classList.add('admin-active');
+    btn.innerHTML = '👑 Quản lý (Admin)';
+    sub.innerText = 'Toàn quyền chỉnh sửa, điều phối & duyệt vật tư';
+    document.getElementById('adminLockedBox').style.display = 'none';
+    document.getElementById('adminUnlockedPanel').style.display = 'block';
+  } else {
+    topbar.classList.remove('admin-mode');
+    btn.classList.remove('admin-active');
+    btn.innerHTML = '👷 Nhân viên';
+    sub.innerText = `Nhân viên: ${currentStaff} • Cập nhật tiến độ & đề xuất vật tư`;
+    document.getElementById('adminLockedBox').style.display = 'block';
+    document.getElementById('adminUnlockedPanel').style.display = 'none';
+  }
+  renderAll();
+}
+
+function renderStaffDropdowns() {
+  const sel = document.getElementById('activeStaffSelect');
+  sel.innerHTML = staffList.map(s => `<option value="${escapeAttr(s)}" ${s === currentStaff ? 'selected' : ''}>${escapeHtml(s)}</option>`).join('');
+}
+
+function onStaffChange() {
+  currentStaff = document.getElementById('activeStaffSelect').value;
+  saveAll();
+  if (!isAdmin) {
+    document.getElementById('roleSubtitle').innerText = `Nhân viên: ${currentStaff} • Cập nhật tiến độ & đề xuất vật tư`;
+  }
+  renderAll();
+}
+
+function haversineKm(lat1, lon1, lat2, lon2) {
+  const R = 6371;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLon = (lon2 - lon1) * Math.PI / 180;
+  const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function toggleGpsSort() {
+  if (sortByGps) {
+    sortByGps = false;
+    document.getElementById('gpsSortBtn').classList.remove('active');
+    renderAll();
+    return;
+  }
+  if (!navigator.geolocation) return showToast('Thiết bị không hỗ trợ GPS');
+  showToast('Đang xác định vị trí GPS...');
+  navigator.geolocation.getCurrentPosition(pos => {
+    userPos = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+    sortByGps = true;
+    document.getElementById('gpsSortBtn').classList.add('active');
+    showToast('📍 Đã sắp xếp trụ gần bạn nhất');
+    renderAll();
+  }, () => showToast('Vui lòng bật định vị GPS trên máy'), { enableHighAccuracy: true, timeout: 8000 });
+}
+
+function setStatusMode(mode) {
+  statusMode = mode;
+  document.getElementById('chipPending').classList.toggle('active', mode === 'PENDING');
+  document.getElementById('chipAll').classList.toggle('active', mode === 'ALL');
+  document.getElementById('chipDone').classList.toggle('active', mode === 'DONE');
+  renderAll();
+}
+
+function onSearchInput() {
+  const val = document.getElementById('searchInput').value;
+  document.getElementById('clearSearch').style.display = val ? 'flex' : 'none';
+  renderAll();
+}
+
+function clearSearch() {
+  document.getElementById('searchInput').value = '';
+  document.getElementById('clearSearch').style.display = 'none';
+  renderAll();
+}
+
+function getFiltered() {
+  const q = document.getElementById('searchInput').value.trim().toLowerCase();
+  const rVal = document.getElementById('routeSelect').value;
+  const onlyMine = document.getElementById('filterMyTask').checked;
+
+  let arr = poles.filter(p => {
+    if (rVal !== 'ALL' && p.route !== rVal) return false;
+    if (statusMode === 'PENDING' && !p.pending) return false;
+    if (statusMode === 'DONE' && p.pending) return false;
+    if (onlyMine && !(p.donvi || '').toUpperCase().includes(currentStaff.toUpperCase())) return false;
+    if (q) {
+      const blob = `${p.tru} ${p.ap} ${p.diadiem} ${p.status} ${p.sn} ${p.donvi} ${p.ip || ''} ${p.port || ''}`.toLowerCase();
+      if (!blob.includes(q)) return false;
+    }
+    return true;
+  });
+
+  if (sortByGps && userPos) {
+    arr = arr.map(p => ({ ...p, dist: haversineKm(userPos.lat, userPos.lon, p.lat, p.lon) }))
+             .sort((a, b) => a.dist - b.dist);
+  }
+  return arr;
+}
+
+function updateKPIs() {
+  const onlyMine = document.getElementById('filterMyTask').checked;
+  const scoped = onlyMine ? poles.filter(p => (p.donvi || '').toUpperCase().includes(currentStaff.toUpperCase())) : poles;
+  const total = scoped.length;
+  const done = scoped.filter(p => !p.pending).length;
+  const pend = total - done;
+  const pct = total ? Math.round((done / total) * 100) : 0;
+
+  document.getElementById('kpiTotal').innerText = total;
+  document.getElementById('kpiDone').innerText = done;
+  document.getElementById('kpiPend').innerText = pend;
+  document.getElementById('kpiPct').innerText = pct + '%';
+  document.getElementById('cntPend').innerText = pend;
+  document.getElementById('cntAll').innerText = total;
+  document.getElementById('cntDone').innerText = done;
+
+  const waitingReqs = matRequests.filter(r => r.approval === 'waiting').length;
+  const badge = document.getElementById('reqBadge');
+  badge.style.display = waitingReqs > 0 ? 'inline-block' : 'none';
+  badge.innerText = waitingReqs;
+}
+
+function copyText(txt, msg='Đã sao chép!') {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt).then(() => showToast(msg)).catch(() => fallbackCopy(txt, msg));
+  } else {
+    fallbackCopy(txt, msg);
+  }
+}
+
+function fallbackCopy(txt, msg) {
+  const ta = document.createElement('textarea');
+  ta.value = txt;
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); } catch (e) {}
+  document.body.removeChild(ta);
+  showToast(msg);
+}
+
+function renderList() {
+  const filtered = getFiltered();
+  const bannerSlot = document.getElementById('nextBannerSlot');
+
+  if (statusMode === 'PENDING' && filtered.length > 0) {
+    const nxt = filtered[0];
+    const navUrl = `https://www.google.com/maps/dir/?api=1&destination=${nxt.lat},${nxt.lon}`;
+    bannerSlot.innerHTML = `
+      <div class="next-banner">
+        <div class="next-info">
+          <div class="next-tag">⚡ Điểm tiếp theo (${sortByGps && nxt.dist != null ? nxt.dist.toFixed(2) + ' km' : 'Theo tuyến'})</div>
+          <div class="next-title">Trụ ${escapeHtml(nxt.tru)} • ${escapeHtml(nxt.diadiem)}</div>
+          <div class="next-sub">${escapeHtml(nxt.status)}</div>
+        </div>
+        <a class="next-go" href="${navUrl}" target="_blank" rel="noopener">🧭 Đi tới</a>
+      </div>
+    `;
+  } else {
+    bannerSlot.innerHTML = '';
+  }
+
+  const container = document.getElementById('listContainer');
+  if (filtered.length === 0) {
+    container.innerHTML = '<div style="text-align:center; padding:36px 16px; color:#64748b; font-weight:600;">Không có trụ nào phù hợp bộ lọc.</div>';
+    return;
+  }
+
+  let html = '';
+  let lastRoute = '';
+  filtered.forEach(p => {
+    if (!sortByGps && p.route !== lastRoute) {
+      html += `<div class="route-header"><span>${escapeHtml(p.route)}</span><span>Ấp ${escapeHtml(p.ap)}</span></div>`;
+      lastRoute = p.route;
+    }
+    const navUrl = `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}`;
+    const isKhang = (p.donvi || '').includes('KHANG');
+    const cams = [p.an ? `${p.an} AN` : '', p.ptz ? `${p.ptz} PTZ` : '', p.bs ? `${p.bs} BS` : ''].filter(Boolean).join(' + ') || 'Theo thiết kế';
+    const distTag = (sortByGps && p.dist != null) ? `<span class="dist-badge">📏 ${p.dist < 1 ? Math.round(p.dist*1000) + 'm' : p.dist.toFixed(2) + 'km'}</span>` : '';
+    const ipPortStr = `${p.ip || ''}${p.port ? ':' + p.port : ''}`;
+
+    html += `
+      <div class="card ${p.pending ? 'pending' : ''}">
+        <div class="card-top">
+          <div class="tru-id">
+            <span class="seq-num">#${p.stt}</span>
+            <span>Trụ ${escapeHtml(p.tru)}</span>
+            <span class="worker-chip ${isKhang ? 'khang' : ''}">${escapeHtml(p.donvi || '—')}</span>
+            ${(p.photos && p.photos.length) ? `<span class="photo-badge">📸 ${p.photos.length}</span>` : ''}
+          </div>
+          ${distTag}
+        </div>
+        <div class="loc-name">${escapeHtml(p.diadiem)}</div>
+        <div class="spec-strip">
+          <span class="spec-tag">🏘️ Ấp ${escapeHtml(p.ap)}</span>
+          <span class="spec-tag">🗄️ Tủ: ${escapeHtml(p.tu || '—')}</span>
+          <span class="spec-tag">📷 ${escapeHtml(cams)}</span>
+          <span class="spec-tag">🦾 ${escapeHtml(p.taycan || '—')}</span>
+        </div>
+        ${p.pending ? `<div class="alert-panel"><span>⚠️</span><span>${escapeHtml(p.status)}</span></div>` : ''}
+        ${p.ghichu ? `<div class="note-panel">📌 ${escapeHtml(p.ghichu)}</div>` : ''}
+        ${p.workerNote ? `<div class="note-panel" style="background:#eff6ff; color:#1e40af;">📝 Ghi chú thợ: ${escapeHtml(p.workerNote)}</div>` : ''}
+        ${p.updatedAt ? `<div class="audit-line">🕒 Cập nhật bởi ${escapeHtml(p.updatedBy)} lúc ${escapeHtml(p.updatedAt)}</div>` : ''}
+        ${(p.ip || p.port) ? `
+          <div class="sn-panel" style="background:#f0f9ff; border-color:#bae6fd; color:#0369a1;">
+            <span>🌐 IP: <b>${escapeHtml(p.ip || 'Chưa gán')}</b> ${p.port ? `• Port: <b>${escapeHtml(p.port)}</b>` : ''}</span>
+            <div style="display:flex; gap:4px;">
+              ${p.ip ? `<a href="http://${escapeHtml(p.ip)}${p.port ? ':' + escapeHtml(p.port) : ''}" target="_blank" rel="noopener" class="copy-sn-btn" style="background:#0284c7; color:#fff; text-decoration:none;">Mở Web</a>` : ''}
+              <button class="copy-sn-btn" style="background:#bae6fd; color:#0369a1;" onclick="copyText('${escapeAttr(ipPortStr)}', 'Đã copy IP:Port!')">Copy IP</button>
+            </div>
+          </div>` : ''}
+        ${p.sn ? `
+          <div class="sn-panel">
+            <span>${escapeHtml(p.sn)}</span>
+            <button class="copy-sn-btn" onclick="copyText('${escapeAttr(p.sn)}', 'Đã copy SN!')">Copy SN</button>
+          </div>` : ''}
+        ${(p.photos && p.photos.length) ? `
+          <div class="photo-strip">
+            ${p.photos.map((ph, idx) => `
+              <div class="photo-thumb-wrap">
+                <img src="${ph.dataUrl}" onclick="openLightbox('${escapeAttr(p.tru)}', ${idx})" alt="Trụ ${escapeAttr(p.tru)}" />
+              </div>
+            `).join('')}
+          </div>` : ''}
+        <div class="action-bar">
+          <a class="act-btn act-nav" href="${navUrl}" target="_blank" rel="noopener">🧭 Đi</a>
+          <label class="act-btn" style="background:#e0f2fe; color:#0369a1; border:1px solid #7dd3fc; margin:0;">
+            📷 Chụp
+            <input type="file" accept="image/*" capture="environment" style="display:none;" onchange="quickCaptureCard(event, '${escapeAttr(p.tru)}')" />
+          </label>
+          <button class="act-btn act-mat" onclick="openMatModal('${escapeAttr(p.tru)}')">📦 Vật tư</button>
+          ${isAdmin
+            ? `<button class="act-btn act-admin" onclick="openPoleAdminModal('${escapeAttr(p.tru)}')">👑 Sửa</button>`
+            : `<button class="act-btn act-edit" onclick="openWorkerModal('${escapeAttr(p.tru)}')">✏️ Tiến độ</button>`
+          }
+          ${p.pending
+            ? `<button class="act-btn act-done" onclick="quickToggleDone('${escapeAttr(p.tru)}', false)">✅ Xong</button>`
+            : `<button class="act-btn act-reopen" onclick="quickToggleDone('${escapeAttr(p.tru)}', true)">↩️ Mở</button>`
+          }
+        </div>
+      </div>
+    `;
+  });
+  container.innerHTML = html;
+}
+
+function quickToggleDone(tru, setPending) {
+  const idx = poles.findIndex(p => p.tru === tru);
+  if (idx === -1) return;
+  poles[idx].pending = setPending;
+  poles[idx].updatedAt = nowStr();
+  poles[idx].updatedBy = isAdmin ? 'Quản lý' : currentStaff;
+  if (!setPending) {
+    poles[idx].prevStatus = poles[idx].status;
+    poles[idx].status = 'Đã xong';
+    showToast(`✅ Đã hoàn thành Trụ ${tru}`);
+  } else {
+    poles[idx].status = poles[idx].prevStatus || 'Cần kiểm tra lại';
+    showToast(`↩️ Đã mở lại Trụ ${tru}`);
+  }
+  saveAll();
+  cloudPost({ action: 'pushPole', pole: poles[idx] });
+  renderAll();
+}
+
+function openWorkerModal(tru) {
+  const p = poles.find(x => x.tru === tru);
+  if (!p) return;
+  document.getElementById('wTru').value = p.tru;
+  document.getElementById('wModalTitle').innerText = `👷 Báo cáo tiến độ Trụ ${p.tru}`;
+  document.getElementById('wPending').value = String(p.pending);
+  document.getElementById('wStatus').value = p.pending ? p.status : (p.prevStatus || '');
+  document.getElementById('wIP').value = p.ip || '';
+  document.getElementById('wPort').value = p.port || '';
+  document.getElementById('wSN').value = p.sn || '';
+  document.getElementById('wNote').value = p.workerNote || '';
+  tempPhotos = JSON.parse(JSON.stringify(p.photos || []));
+  renderModalPhotoStrip('wPhotoPreview');
+  document.getElementById('workerModal').classList.add('open');
+}
+
+function addWStatus(txt) {
+  const el = document.getElementById('wStatus');
+  el.value = el.value ? (el.value + ', ' + txt) : txt;
+}
+
+function saveWorkerUpdate() {
+  const tru = document.getElementById('wTru').value;
+  const idx = poles.findIndex(p => p.tru === tru);
+  if (idx === -1) return;
+  const isPend = document.getElementById('wPending').value === 'true';
+  const st = document.getElementById('wStatus').value.trim();
+  poles[idx].pending = isPend;
+  if (isPend) {
+    poles[idx].status = st || 'Cần xử lý';
+    poles[idx].prevStatus = poles[idx].status;
+  } else {
+    if (st) poles[idx].prevStatus = st;
+    poles[idx].status = 'Đã xong';
+  }
+  poles[idx].ip = document.getElementById('wIP').value.trim();
+  poles[idx].port = document.getElementById('wPort').value.trim();
+  poles[idx].sn = document.getElementById('wSN').value.trim();
+  poles[idx].workerNote = document.getElementById('wNote').value.trim();
+  poles[idx].photos = tempPhotos;
+  poles[idx].updatedAt = nowStr();
+  poles[idx].updatedBy = currentStaff;
+  saveAll();
+  cloudPost({ action: 'pushPole', pole: poles[idx] });
+  closeModal('workerModal');
+  showToast(`💾 Đã cập nhật tiến độ Trụ ${tru}`);
+  renderAll();
+}
+
+function openMatModal(tru) {
+  document.getElementById('mTru').value = tru || '';
+  document.getElementById('mStaff').value = isAdmin ? 'Quản lý' : currentStaff;
+  document.getElementById('mItem').value = '';
+  document.getElementById('mQty').value = '';
+  document.getElementById('mReason').value = '';
+  document.getElementById('matModal').classList.add('open');
+}
+
+function pickMat(name) {
+  const el = document.getElementById('mItem');
+  el.value = el.value ? (el.value + ' + ' + name) : name;
+}
+
+function submitMatRequest() {
+  const tru = document.getElementById('mTru').value.trim().toUpperCase() || 'CHUNG';
+  const item = document.getElementById('mItem').value.trim();
+  const qty = document.getElementById('mQty').value.trim();
+  const urgency = document.getElementById('mUrgency').value;
+  const reason = document.getElementById('mReason').value.trim();
+  if (!item || !qty) return showToast('Vui lòng nhập tên vật tư và số lượng!');
+
+  const req = {
+    id: 'VT-' + Date.now().toString().slice(-5),
+    tru,
+    staff: isAdmin ? 'Quản lý' : currentStaff,
+    item,
+    qty,
+    urgency,
+    reason,
+    time: nowStr(),
+    approval: isAdmin ? 'approved' : 'waiting'
+  };
+  matRequests.unshift(req);
+  saveAll();
+  cloudPost({ action: 'pushReq', req });
+  closeModal('matModal');
+  showToast('📦 Đã tạo phiếu đề xuất vật tư!');
+  switchTab('MatReq');
+}
+
+function setReqApproval(id, state) {
+  if (!isAdmin) return showToast('Chỉ Quản lý mới có quyền duyệt!');
+  const idx = matRequests.findIndex(r => r.id === id);
+  if (idx === -1) return;
+  matRequests[idx].approval = state;
+  matRequests[idx].approvedAt = nowStr();
+  saveAll();
+  cloudPost({ action: 'pushReq', req: matRequests[idx] });
+  renderMatReq();
+  updateKPIs();
+  showToast(state === 'approved' ? '✅ Đã duyệt cấp vật tư' : '❌ Đã từ chối phiếu');
+}
+
+function deleteReq(id) {
+  if (!isAdmin) return;
+  matRequests = matRequests.filter(r => r.id !== id);
+  saveAll();
+  cloudPost({ action: 'deleteReq', id });
+  renderMatReq();
+  updateKPIs();
+}
+
+function renderMatReq() {
+  const box = document.getElementById('reqListContainer');
+  if (matRequests.length === 0) {
+    box.innerHTML = '<div style="text-align:center; padding:18px; color:#64748b; font-size:12.5px;">Chưa có phiếu đề xuất vật tư phát sinh nào. Bấm <b>+ Tạo đề xuất</b> để gửi yêu cầu.</div>';
+  } else {
+    box.innerHTML = matRequests.map(r => {
+      const stLabel = r.approval === 'approved' ? '✅ Đã duyệt cấp' : (r.approval === 'rejected' ? '❌ Từ chối' : '⏳ Chờ Quản lý duyệt');
+      const zaloMsg = `[ĐỀ XUẤT VẬT TƯ ${r.id}] Trụ: ${r.tru} | Vật tư: ${r.item} | SL: ${r.qty} | Mức độ: ${r.urgency} | Thợ: ${r.staff} | Lý do: ${r.reason || 'Thi công hiện trường'}`;
+      return `
+        <div class="req-card ${r.approval}">
+          <div class="req-top">
+            <span>#${escapeHtml(r.id)} • Trụ <b>${escapeHtml(r.tru)}</b> (${escapeHtml(r.urgency)})</span>
+            <span>${stLabel}</span>
+          </div>
+          <div class="req-body">
+            <b>${escapeHtml(r.item)}</b> — SL: <b style="color:var(--primary);">${escapeHtml(r.qty)}</b><br/>
+            ${r.reason ? `<span style="font-size:12px; color:#475569;">Lý do: ${escapeHtml(r.reason)}</span>` : ''}
+          </div>
+          <div class="req-meta">👷 Đề xuất bởi: <b>${escapeHtml(r.staff)}</b> lúc ${escapeHtml(r.time)}</div>
+          <div style="display:flex; gap:6px; margin-top:8px;">
+            <button class="act-btn act-nav" style="flex:1;" onclick="copyText('${escapeAttr(zaloMsg)}', 'Đã copy nội dung gửi Zalo!')">📋 Copy gửi Zalo</button>
+            ${isAdmin && r.approval === 'waiting' ? `
+              <button class="act-btn act-done" style="flex:0.8;" onclick="setReqApproval('${escapeAttr(r.id)}', 'approved')">✅ Duyệt</button>
+              <button class="act-btn act-danger" style="flex:0.8;" onclick="setReqApproval('${escapeAttr(r.id)}', 'rejected')">✕ Hủy</button>
+            ` : ''}
+            ${isAdmin ? `<button class="act-btn act-reopen" style="flex:0.4;" onclick="deleteReq('${escapeAttr(r.id)}')">🗑️</button>` : ''}
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  const pend = poles.filter(p => p.pending);
+  const groups = [
+    ['🔩 Thiếu / hết cổ dê', pend.filter(p => (p.status || '').toLowerCase().includes('cổ dê'))],
+    ['🔌 Chưa test dây mạng', pend.filter(p => (p.status || '').toLowerCase().includes('test dây'))],
+    ['📐 Thiếu bản mã PTZ', pend.filter(p => (p.status || '').toLowerCase().includes('bản mã'))],
+    ['🦾 Chưa lắp tay vươn', pend.filter(p => (p.status || '').toLowerCase().includes('tay vươn'))],
+    ['🚘 Cam biển số chưa xong', pend.filter(p => (p.status || '').toLowerCase().includes('biển số') || (p.status || '').toLowerCase().includes('cam bs'))]
+  ];
+  document.getElementById('matSummaryList').innerHTML = groups.map(([lbl, arr]) => `
+    <div class="mat-item">
+      <div>
+        <div style="font-weight:700; font-size:13px;">${lbl}</div>
+        <div style="font-size:11.5px; color:#64748b;">${arr.map(x => escapeHtml(x.tru)).join(', ') || 'Hoàn tất 100%'}</div>
+      </div>
+      <span class="mat-badge ${arr.length === 0 ? 'ok' : ''}">${arr.length} trụ</span>
+    </div>
+  `).join('');
+}
+
+function fillCurrentGpsToAdminForm() {
+  if (!navigator.geolocation) return showToast('Thiết bị không hỗ trợ GPS');
+  showToast('📍 Đang lấy tọa độ chân trụ...');
+  navigator.geolocation.getCurrentPosition(pos => {
+    document.getElementById('aLat').value = pos.coords.latitude.toFixed(6);
+    document.getElementById('aLon').value = pos.coords.longitude.toFixed(6);
+    showToast('✅ Đã cập nhật tọa độ GPS hiện tại');
+  }, () => showToast('⚠️ Không lấy được GPS, hãy kiểm tra quyền định vị'), { enableHighAccuracy: true, timeout: 8000 });
+}
+
+function openPoleAdminModal(tru) {
+  if (!isAdmin) return promptAdminLogin();
+  const sel = document.getElementById('aDonVi');
+  sel.innerHTML = staffList.map(s => `<option value="${escapeAttr(s)}">${escapeHtml(s)}</option>`).join('');
+
+  if (tru) {
+    const p = poles.find(x => x.tru === tru);
+    if (!p) return;
+    document.getElementById('aModalTitle').innerText = `👑 Chỉnh sửa toàn bộ Trụ ${p.tru}`;
+    document.getElementById('aOrigTru').value = p.tru;
+    document.getElementById('aTru').value = p.tru;
+    document.getElementById('aAp').value = p.ap || '';
+    document.getElementById('aRoute').value = p.route || '';
+    document.getElementById('aDiaDiem').value = p.diadiem || '';
+    document.getElementById('aLat').value = p.lat;
+    document.getElementById('aLon').value = p.lon;
+    if (p.donvi && !staffList.includes(p.donvi)) {
+      sel.innerHTML += `<option value="${escapeAttr(p.donvi)}">${escapeHtml(p.donvi)}</option>`;
+    }
+    sel.value = p.donvi || staffList[0];
+    document.getElementById('aTuTayCan').value = `${p.tu || 'R'} | ${p.taycan || '1x4m'}`;
+    document.getElementById('aPending').value = String(p.pending);
+    document.getElementById('aStatus').value = p.status || '';
+    document.getElementById('aIP').value = p.ip || '';
+    document.getElementById('aPort').value = p.port || '';
+    document.getElementById('aSN').value = p.sn || '';
+    document.getElementById('aGhiChu').value = p.ghichu || '';
+    tempPhotos = JSON.parse(JSON.stringify(p.photos || []));
+    renderModalPhotoStrip('aPhotoPreview');
+    document.getElementById('aDeleteBtn').style.display = 'flex';
+  } else {
+    const pr = projects.find(x => x.id === currentProjectId);
+    const defaultLat = poles.length ? poles[0].lat : 10.480000;
+    const defaultLon = poles.length ? poles[0].lon : 107.215000;
+    document.getElementById('aModalTitle').innerText = '➕ Thêm trụ camera mới';
+    document.getElementById('aOrigTru').value = '';
+    let candidateNum = poles.length + 1;
+    while (poles.some(x => x.tru === `T${candidateNum}`)) candidateNum++;
+    document.getElementById('aTru').value = 'T' + candidateNum;
+    document.getElementById('aAp').value = pr ? pr.name : '';
+    document.getElementById('aRoute').value = pr ? `TUYẾN 1: ${pr.name.toUpperCase()}` : '';
+    document.getElementById('aDiaDiem').value = '';
+    document.getElementById('aLat').value = defaultLat;
+    document.getElementById('aLon').value = defaultLon;
+    document.getElementById('aTuTayCan').value = 'R | 1x4m';
+    document.getElementById('aPending').value = 'true';
+    document.getElementById('aStatus').value = 'Mới bổ sung - Chưa lắp';
+    document.getElementById('aIP').value = '';
+    document.getElementById('aPort').value = '';
+    document.getElementById('aSN').value = '';
+    document.getElementById('aGhiChu').value = '';
+    tempPhotos = [];
+    renderModalPhotoStrip('aPhotoPreview');
+    document.getElementById('aDeleteBtn').style.display = 'none';
+  }
+  document.getElementById('adminPoleModal').classList.add('open');
+}
+
+function savePoleAdmin() {
+  const orig = document.getElementById('aOrigTru').value;
+  const tru = document.getElementById('aTru').value.trim().toUpperCase();
+  const ap = document.getElementById('aAp').value.trim();
+  const diadiem = document.getElementById('aDiaDiem').value.trim();
+  if (!tru || !diadiem) return showToast('Vui lòng nhập Mã trụ và Địa điểm!');
+
+  const duplicate = poles.some(x => x.tru === tru && x.tru !== orig);
+  if (duplicate) {
+    return showToast(`⚠️ Mã trụ "${tru}" đã tồn tại trong khu vực này!`);
+  }
+
+  const parts = document.getElementById('aTuTayCan').value.split('|').map(s => s.trim());
+  const isPend = document.getElementById('aPending').value === 'true';
+  const st = document.getElementById('aStatus').value.trim();
+  const existingOrig = orig ? poles.find(x => x.tru === orig) : null;
+
+  const obj = {
+    stt: existingOrig ? existingOrig.stt : poles.length + 1,
+    tru,
+    ap: ap || 'Khu vực',
+    diadiem,
+    lat: parseFloat(document.getElementById('aLat').value) || 10.48,
+    lon: parseFloat(document.getElementById('aLon').value) || 107.215,
+    route: document.getElementById('aRoute').value.trim() || 'TUYẾN 1: CHÍNH',
+    donvi: document.getElementById('aDonVi').value,
+    tu: parts[0] || 'R',
+    taycan: parts[1] || '1x4m',
+    pending: isPend,
+    status: isPend ? (st || 'Cần xử lý') : 'Đã xong',
+    ip: document.getElementById('aIP').value.trim(),
+    port: document.getElementById('aPort').value.trim(),
+    sn: document.getElementById('aSN').value.trim(),
+    ghichu: document.getElementById('aGhiChu').value.trim(),
+    photos: tempPhotos,
+    an: existingOrig ? existingOrig.an : 1,
+    ptz: existingOrig ? existingOrig.ptz : 0,
+    bs: existingOrig ? existingOrig.bs : 0,
+    updatedAt: nowStr(),
+    updatedBy: 'Quản lý'
+  };
+
+  if (orig) {
+    const idx = poles.findIndex(x => x.tru === orig);
+    poles[idx] = { ...poles[idx], ...obj };
+    if (orig !== tru) cloudPost({ action: 'deletePole', tru: orig });
+    showToast(`👑 Đã cập nhật Trụ ${tru}`);
+  } else {
+    poles.unshift(obj);
+    showToast(`➕ Đã thêm mới Trụ ${tru}`);
+  }
+  saveAll();
+  const savedP = poles.find(x => x.tru === tru);
+  if (savedP) cloudPost({ action: 'pushPole', pole: savedP });
+  closeModal('adminPoleModal');
+  renderAll();
+}
+
+function deletePoleAdmin() {
+  const orig = document.getElementById('aOrigTru').value;
+  if (!orig) return;
+  if (confirm(`Xóa vĩnh viễn Trụ ${orig} khỏi hệ thống?`)) {
+    poles = poles.filter(x => x.tru !== orig);
+    saveAll();
+    cloudPost({ action: 'deletePole', tru: orig });
+    closeModal('adminPoleModal');
+    showToast(`🗑️ Đã xóa Trụ ${orig}`);
+    renderAll();
+  }
+}
+
+function openStaffManager() {
+  renderStaffManager();
+  document.getElementById('staffModal').classList.add('open');
+}
+
+function renderStaffManager() {
+  document.getElementById('staffListBox').innerHTML = staffList.map(s => `
+    <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 10px; border-bottom:1px solid #f1f5f9;">
+      <b>👷 ${escapeHtml(s)}</b>
+      ${staffList.length > 1 ? `<button class="act-btn act-danger" style="padding:4px 9px;" onclick="removeStaff('${escapeAttr(s)}')">Xóa</button>` : ''}
+    </div>
+  `).join('');
+}
+
+function addStaff() {
+  const name = document.getElementById('newStaffName').value.trim().toUpperCase();
+  if (!name) return;
+  if (!staffList.includes(name)) {
+    staffList.push(name);
+    saveAll();
+    cloudPost({ action: 'pushStaff' });
+    renderStaffDropdowns();
+    renderStaffManager();
+    renderAll();
+    showToast(`✅ Đã thêm nhân viên ${name}`);
+  }
+  document.getElementById('newStaffName').value = '';
+}
+
+function removeStaff(name) {
+  if (staffList.length <= 1) return;
+  staffList = staffList.filter(s => s !== name);
+  if (currentStaff === name) currentStaff = staffList[0];
+  saveAll();
+  cloudPost({ action: 'pushStaff' });
+  renderStaffDropdowns();
+  renderStaffManager();
+  renderAll();
+}
+
+function openProjectModal() {
+  renderProjectListBox();
+  document.getElementById('projectModal').classList.add('open');
+}
+
+function renderProjectListBox() {
+  const box = document.getElementById('projectListBox');
+  if (!box) return;
+  box.innerHTML = projects.map(pr => {
+    const active = pr.id === currentProjectId;
+    const list = pr.poles || [];
+    const doneCnt = list.filter(p => !p.pending).length;
+    const totCnt = list.length;
+    return `
+      <div style="display:flex; justify-content:space-between; align-items:center; padding:9px 10px; border-bottom:1px solid #f1f5f9; background:${active ? '#eff6ff' : '#fff'}; border-radius:8px; margin-bottom:3px;">
+        <div onclick="switchProject('${escapeAttr(pr.id)}')" style="flex:1; cursor:pointer;">
+          <div style="font-weight:800; font-size:13.5px; color:${active ? '#1d4ed8' : '#0f172a'};">
+            ${active ? '🟢 ' : '⚪ '}${escapeHtml(pr.name)}
+          </div>
+          <div style="font-size:11px; color:#64748b;">Tổng: ${totCnt} trụ • Hoàn thành: ${doneCnt}/${totCnt}</div>
+        </div>
+        ${(isAdmin && projects.length > 1 && pr.id !== 'long_dien_goc')
+          ? `<button class="act-btn act-danger" style="padding:4px 8px; font-size:11px;" onclick="deleteProject('${escapeAttr(pr.id)}')">Xóa</button>`
+          : ''}
+      </div>
+    `;
+  }).join('');
+}
+
+function switchProject(id) {
+  saveAll();
+  currentProjectId = id;
+  localStorage.setItem(KEYS.CUR_PROJ, currentProjectId);
+  loadActiveProjectIntoState();
+  closeModal('projectModal');
+  renderAll();
+  if (fbUrl) startFirebaseLiveSync();
+  const pr = projects.find(x => x.id === id);
+  showToast(`🗺️ Đã chuyển sang khu vực: ${pr ? pr.name : ''}`);
+}
+
+function deleteProject(id) {
+  if (!isAdmin) return;
+  if (confirm('Xóa khu vực bản đồ này khỏi máy?')) {
+    projects = projects.filter(x => x.id !== id);
+    if (currentProjectId === id) currentProjectId = projects[0].id;
+    localStorage.setItem(KEYS.PROJECTS, JSON.stringify(projects));
+    loadActiveProjectIntoState();
+    renderProjectListBox();
+    renderAll();
+    showToast('🗑️ Đã xóa khu vực');
+  }
+}
+
+function autoClusterRoutes(newPoles, areaName) {
+  if (!newPoles.length) return [];
+  const hasExplicitRoute = newPoles.some(p => p.route && p.route.trim() !== '');
+  if (hasExplicitRoute) {
+    newPoles.forEach((p, i) => {
+      if (!p.route) p.route = `TUYẾN CHUNG • ${areaName.toUpperCase()}`;
+      p.stt = i + 1;
+    });
+    return newPoles;
+  }
+  const byAp = {};
+  newPoles.forEach(p => {
+    const key = (p.ap && p.ap !== areaName) ? p.ap : 'Khu vực chính';
+    if (!byAp[key]) byAp[key] = [];
+    byAp[key].push(p);
+  });
+  const keys = Object.keys(byAp);
+  const orderedAll = [];
+  keys.forEach((k, idx) => {
+    const group = byAp[k];
+    const visited = [0];
+    const unvisited = new Set(group.map((_, i) => i).slice(1));
+    while (unvisited.size > 0) {
+      const curr = group[visited[visited.length - 1]];
+      let bestIdx = -1, bestDist = Infinity;
+      unvisited.forEach(ui => {
+        const d = haversineKm(curr.lat, curr.lon, group[ui].lat, group[ui].lon);
+        if (d < bestDist) { bestDist = d; bestIdx = ui; }
+      });
+      visited.push(bestIdx);
+      unvisited.delete(bestIdx);
+    }
+    const routeLabel = keys.length > 1
+      ? `TUYẾN ${idx + 1}: KHU VỰC ${k.toUpperCase()}`
+      : `TUYẾN 1: ${areaName.toUpperCase()}`;
+    visited.forEach(vi => {
+      group[vi].route = routeLabel;
+      orderedAll.push(group[vi]);
+    });
+  });
+  orderedAll.forEach((p, i) => { p.stt = i + 1; });
+  return orderedAll;
+}
+
+function finalizeAreaImport(areaName, importedPoles) {
+  if (!importedPoles || importedPoles.length === 0) {
+    return showToast('⚠️ Không tìm thấy dòng tọa độ hợp lệ nào!');
+  }
+  const mode = document.getElementById('importMode').value;
+  const cleanName = areaName.trim() || `Khu vực mới ${projects.length + 1}`;
+  const clustered = autoClusterRoutes(importedPoles, cleanName);
+
+  if (mode === 'APPEND_CUR') {
+    const startStt = poles.length + 1;
+    clustered.forEach((p, i) => { p.stt = startStt + i; });
+    poles = poles.concat(clustered);
+    saveAll();
+    closeModal('projectModal');
+    renderAll();
+    showToast(`✅ Đã gộp thêm ${clustered.length} trụ vào bản đồ hiện tại!`);
+  } else {
+    const newId = 'proj_' + Date.now();
+    projects.unshift({
+      id: newId,
+      name: cleanName,
+      createdAt: nowStr(),
+      poles: clustered,
+      reqs: []
+    });
+    currentProjectId = newId;
+    loadActiveProjectIntoState();
+    saveAll();
+    closeModal('projectModal');
+    renderAll();
+    switchTab('Map');
+    showToast(`🗺️ Đã tạo bản đồ "${cleanName}" (${clustered.length} trụ)!`);
+  }
+}
+
+function parseCoordPair(str) {
+  if (!str) return null;
+  const m = String(str).match(/(-?\d+\.\d+)\s*[,;\s]+\s*(-?\d+\.\d+)/);
+  if (!m) return null;
+  const lat = parseFloat(m[1]), lon = parseFloat(m[2]);
+  if (isNaN(lat) || isNaN(lon)) return null;
+  return { lat, lon };
+}
+
+function handleExcelAreaImport(event) {
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+  if (typeof XLSX === 'undefined') {
+    return showToast('⚠️ Đang tải thư viện đọc Excel, vui lòng thử lại sau 2 giây');
+  }
+  const areaName = document.getElementById('newProjName').value.trim() || file.name.replace(/\.[^.]+$/, '');
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
+      const parsed = [];
+      let lastAp = areaName;
+
+      rows.forEach(r => {
+        const norm = {};
+        Object.keys(r).forEach(k => { norm[k.trim().toUpperCase()] = String(r[k]).trim(); });
+
+        const tru = norm['MÃ TRỤ'] || norm['MA_TRU'] || norm['TRỤ'] || norm['TRU'] || '';
+        const apVal = norm['ẤP'] || norm['AP'] || norm['KHU VỰC'] || '';
+        if (apVal) lastAp = apVal;
+        const diadiem = norm['ĐỊA ĐIỂM LẮP ĐẶT'] || norm['ĐỊA ĐIỂM'] || norm['DIA_DIEM'] || norm['VỊ TRÍ'] || '';
+
+        let lat = null, lon = null;
+        const coordRaw = norm['VỊ TRÍ -TỌA ĐỘ'] || norm['VỊ TRÍ - TỌA ĐỘ'] || norm['TỌA ĐỘ GPS (GOOGLE MAPS)'] || norm['TỌA ĐỘ'] || norm['TOA_DO'] || '';
+        const cp = parseCoordPair(coordRaw);
+        if (cp) {
+          lat = cp.lat; lon = cp.lon;
+        } else if (norm['LAT'] && norm['LON']) {
+          lat = parseFloat(norm['LAT']); lon = parseFloat(norm['LON']);
+        }
+
+        if (!lat || !lon || isNaN(lat) || isNaN(lon)) return;
+
+        const donvi = (norm['ĐƠN VỊ'] || norm['ĐƠN VỊ LẮP ĐẶT'] || norm['THỢ'] || staffList[0] || 'TÚ').toUpperCase();
+        const tu = norm['TỦ'] || norm['TU'] || 'R';
+        const sn = norm['SERIAL NUMBER (SN)'] || norm['SN'] || '';
+        const ip = norm['IP'] || norm['IP_CAMERA'] || '';
+        const port = norm['PORT'] || '';
+        const stRaw = norm['TRẠNG THÁI / TỒN ĐỌNG'] || norm['TRẠNG THÁI'] || norm['GHI CHÚ.1'] || '';
+        const isPend = !stRaw || (stRaw !== 'Đã xong' && stRaw !== 'OK');
+
+        parsed.push({
+          stt: parsed.length + 1,
+          tru: tru || `T${parsed.length + 1}`,
+          ap: lastAp || areaName,
+          diadiem: diadiem || `Vị trí trụ ${parsed.length + 1}`,
+          lat, lon,
+          tu,
+          donvi,
+          status: isPend ? (stRaw || 'Chưa thi công') : 'Đã xong',
+          pending: isPend,
+          sn,
+          ip,
+          port,
+          ghichu: norm['GHI CHÚ'] || norm['GHI CHÚ VỊ TRÍ'] || '',
+          route: norm['TUYẾN'] || norm['TUYEN'] || '',
+          an: 1, ptz: 0, bs: 0,
+          taycan: '1x4m',
+          ngay: '',
+          contact: '',
+          workerNote: '',
+          updatedAt: '',
+          updatedBy: '',
+          photos: []
+        });
+      });
+
+      finalizeAreaImport(areaName, parsed);
+    } catch (err) {
+      showToast('❌ Lỗi đọc file Excel: ' + err.message);
+    }
+  };
+  reader.readAsArrayBuffer(file);
+  event.target.value = '';
+}
+
+function importFromPastedText() {
+  const raw = document.getElementById('pasteAreaText').value.trim();
+  if (!raw) return showToast('⚠️ Vui lòng dán danh sách tọa độ trước!');
+  const areaName = document.getElementById('newProjName').value.trim() || `Khu vực ${projects.length + 1}`;
+  const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const parsed = [];
+
+  lines.forEach(line => {
+    const cp = parseCoordPair(line);
+    if (!cp) return;
+    const cleaned = line.replace(/(-?\d+\.\d+)\s*[,;\s]+\s*(-?\d+\.\d+)/, '').trim();
+    const parts = cleaned.split(/[|\t]+/).map(s => s.trim()).filter(Boolean);
+    const tru = parts[0] || `T${parsed.length + 1}`;
+    const ap = parts.length >= 3 ? parts[1] : areaName;
+    const diadiem = parts.length >= 3 ? parts[2] : (parts[1] || `Điểm lắp ${parsed.length + 1}`);
+    const donvi = (parts.length >= 4 ? parts[3] : (staffList[0] || 'TÚ')).toUpperCase();
+
+    parsed.push({
+      stt: parsed.length + 1,
+      tru: tru.toUpperCase(),
+      ap,
+      diadiem,
+      lat: cp.lat,
+      lon: cp.lon,
+      tu: 'R',
+      donvi,
+      status: 'Mới nhập - Chưa lắp',
+      pending: true,
+      sn: '',
+      ip: '',
+      port: '',
+      ghichu: '',
+      route: '',
+      an: 1, ptz: 0, bs: 0,
+      taycan: '1x4m',
+      ngay: '',
+      contact: '',
+      workerNote: '',
+      updatedAt: '',
+      updatedBy: '',
+      photos: []
+    });
+  });
+
+  finalizeAreaImport(areaName, parsed);
+}
+
+function createEmptyAreaProject() {
+  const areaName = document.getElementById('newProjName').value.trim() || `Khu vực mới ${projects.length + 1}`;
+  const newId = 'proj_' + Date.now();
+  projects.unshift({
+    id: newId,
+    name: areaName,
+    createdAt: nowStr(),
+    poles: [],
+    reqs: []
+  });
+  currentProjectId = newId;
+  loadActiveProjectIntoState();
+  saveAll();
+  closeModal('projectModal');
+  renderAll();
+  switchTab('Map');
+  showToast(`📍 Đã tạo "${areaName}". Bấm "Chấm trụ mới" trên bản đồ để thêm điểm!`);
+  if (!isAdmin) {
+    isAdmin = true;
+    applyRoleUI();
+  }
+  if (!mapPinDropMode) toggleMapPinDrop();
+}
+
+function toggleMapPinDrop() {
+  if (!isAdmin) return promptAdminLogin();
+  mapPinDropMode = !mapPinDropMode;
+  const btn = document.getElementById('mapDropPinBtn');
+  if (btn) {
+    btn.style.background = mapPinDropMode ? '#dc2626' : '#6d28d9';
+    btn.innerText = mapPinDropMode ? '✕ Tắt chấm trụ' : '📍 Chấm trụ mới';
+  }
+  if (mapPinDropMode) {
+    showToast('👆 Chạm vào vị trí bất kỳ trên bản đồ để đặt trụ mới!');
+  }
+}
+
+function openSyncModal() {
+  document.getElementById('syncPayloadBox').value = '';
+  document.getElementById('syncModal').classList.add('open');
+}
+
+function generateSyncCode() {
+  const changedPoles = poles.filter(p => p.updatedAt || p.workerNote || p.ip || p.port || (p.photos && p.photos.length)).map(p => ({
+    tru: p.tru, pending: p.pending, status: p.status, ip: p.ip, port: p.port, sn: p.sn,
+    workerNote: p.workerNote, updatedAt: p.updatedAt, updatedBy: p.updatedBy
+  }));
+  const payload = JSON.stringify({ v: 5, projectId: currentProjectId, by: isAdmin ? 'Quản lý' : currentStaff, poles: changedPoles, reqs: matRequests });
+  document.getElementById('syncPayloadBox').value = payload;
+  copyText(payload, '📋 Đã copy mã đồng bộ! Dán gửi qua Zalo');
+}
+
+function importSyncCode() {
+  try {
+    const raw = document.getElementById('syncPayloadBox').value.trim();
+    const data = JSON.parse(raw);
+    let updatedCount = 0;
+    if (Array.isArray(data.poles)) {
+      data.poles.forEach(up => {
+        const idx = poles.findIndex(p => p.tru === up.tru);
+        if (idx !== -1) {
+          poles[idx] = { ...poles[idx], ...up };
+          updatedCount++;
+        }
+      });
+    }
+    if (Array.isArray(data.reqs)) {
+      const existingIds = new Set(matRequests.map(r => r.id));
+      data.reqs.forEach(r => {
+        if (!existingIds.has(r.id)) matRequests.unshift(r);
+      });
+    }
+    saveAll();
+    closeModal('syncModal');
+    renderAll();
+    showToast(`✅ Đã hợp nhất ${updatedCount} trụ thành công!`);
+  } catch (e) {
+    showToast('❌ Mã đồng bộ không hợp lệ!');
+  }
+}
+
+function initMap() {
+  if (map) return;
+  const center = poles.length ? [poles[0].lat, poles[0].lon] : [10.476, 107.223];
+  map = L.map('mapContainer').setView(center, 13);
+  const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+  const sat = L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', { maxZoom: 20 });
+  L.control.layers({"Bản đồ đường": osm, "Vệ tinh Google": sat}, null, {position: 'topright'}).addTo(map);
+  markerLayer = L.layerGroup().addTo(map);
+
+  map.on('movestart', () => { map._userInteracted = true; });
+  map.on('zoomend', () => {
+    if (document.getElementById('viewMap').classList.contains('active')) renderMap();
+  });
+
+  map.on('click', function(e) {
+    if (!mapPinDropMode) return;
+    const lat = e.latlng.lat.toFixed(6);
+    const lon = e.latlng.lng.toFixed(6);
+    openPoleAdminModal(null);
+    document.getElementById('aLat').value = lat;
+    document.getElementById('aLon').value = lon;
+    const pr = projects.find(x => x.id === currentProjectId);
+    if (pr) {
+      document.getElementById('aAp').value = pr.name;
+      document.getElementById('aRoute').value = `TUYẾN 1: ${pr.name.toUpperCase()}`;
+    }
+    showToast(`📌 Đã lấy tọa độ: ${lat}, ${lon}`);
+  });
+}
+
+function locateMeOnMap() {
+  if (!navigator.geolocation) return showToast('Không hỗ trợ GPS');
+  navigator.geolocation.getCurrentPosition(pos => {
+    userPos = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+    if (userMarker) map.removeLayer(userMarker);
+    userMarker = L.circleMarker([userPos.lat, userPos.lon], {
+      radius: 8, fillColor: '#0284c7', color: '#fff', weight: 3, fillOpacity: 1
+    }).addTo(map).bindPopup('📍 Vị trí của bạn').openPopup();
+    map._userInteracted = true;
+    map.setView([userPos.lat, userPos.lon], 16);
+  }, () => showToast('Vui lòng bật GPS trên điện thoại'));
+}
+
+function renderMap() {
+  if (!map) return;
+  markerLayer.clearLayers();
+  const filtered = getFiltered();
+  const byRoute = {};
+  filtered.forEach(p => {
+    const r = p.route || 'TUYẾN CHUNG';
+    if (!byRoute[r]) byRoute[r] = [];
+    byRoute[r].push(p);
+  });
+  if (!sortByGps) {
+    Object.keys(byRoute).forEach(r => {
+      const pts = byRoute[r].map(p => [p.lat, p.lon]);
+      if (pts.length > 1) L.polyline(pts, { color: getRouteColor(r), weight: 3.5, opacity: 0.75 }).addTo(markerLayer);
+    });
+  }
+
+  const showPermanentLabels = map.getZoom() >= 15 || filtered.length <= 35;
+
+  filtered.forEach(p => {
+    const m = L.circleMarker([p.lat, p.lon], {
+      radius: p.pending ? 9 : 6,
+      fillColor: p.pending ? '#dc2626' : getRouteColor(p.route),
+      color: p.pending ? '#fde047' : '#ffffff',
+      weight: p.pending ? 2.5 : 1.5,
+      fillOpacity: 0.95
+    }).addTo(markerLayer);
+    if (showPermanentLabels) {
+      m.bindTooltip(p.tru + (p.pending ? ' (!)' : ''), {
+        permanent: true, direction: 'top', offset: [0, -6],
+        className: 'pole-lbl' + (p.pending ? ' pending' : '')
+      });
+    }
+    const navUrl = `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}`;
+    m.bindPopup(`
+      <div style="font-size:13px; line-height:1.45; min-width:190px;">
+        <b>Trụ ${escapeHtml(p.tru)}</b> • Ấp ${escapeHtml(p.ap)} (Tổ ${escapeHtml(p.donvi)})<br/>
+        ${escapeHtml(p.diadiem)}<br/>
+        ${p.ip ? `🌐 IP: <b>${escapeHtml(p.ip)}${p.port ? ':' + escapeHtml(p.port) : ''}</b><br/>` : ''}
+        <span style="color:${p.pending ? '#dc2626' : '#059669'}; font-weight:800;">${escapeHtml(p.status)}</span><br/>
+        <a href="${navUrl}" target="_blank" rel="noopener" style="display:block;text-align:center;margin-top:8px;padding:7px;background:#1d4ed8;color:#fff;border-radius:7px;text-decoration:none;font-weight:700;">🧭 Chỉ đường Google Maps</a>
+      </div>
+    `);
+  });
+  if (filtered.length > 0 && !map._userInteracted) {
+    map.fitBounds(L.latLngBounds(filtered.map(p => [p.lat, p.lon])), { padding: [36, 36] });
+  }
+}
+
+function renderAdminAnalytics() {
+  const routes = [...new Set(poles.map(p => p.route).filter(Boolean))];
+  document.getElementById('routeProgressList').innerHTML = routes.length ? routes.map(r => {
+    const sub = poles.filter(p => p.route === r);
+    const done = sub.filter(p => !p.pending).length;
+    const pct = sub.length ? Math.round((done / sub.length) * 100) : 0;
+    return `
+      <div class="route-prog-row">
+        <div class="route-prog-top">
+          <span>${escapeHtml(r)} (${done}/${sub.length})</span>
+          <span style="color:${pct===100?'#059669':'#dc2626'}">${pct}%</span>
+        </div>
+        <div class="mini-bar"><div class="mini-fill" style="width:${pct}%"></div></div>
+      </div>
+    `;
+  }).join('') : '<div style="font-size:12px; color:#64748b;">Chưa có dữ liệu tuyến.</div>';
+
+  document.getElementById('contactList').innerHTML = Object.entries(CONTACTS).map(([ap, info]) => {
+    const parts = info.split('-').map(s => s.trim());
+    const phone = parts[parts.length - 1].replace(/\s+/g, '');
+    return `
+      <div class="contact-row">
+        <div>
+          <div style="font-weight:700; font-size:13.5px;">Ấp ${escapeHtml(ap)}</div>
+          <div style="font-size:12px; color:#64748b;">${escapeHtml(info)}</div>
+        </div>
+        <a class="call-link" href="tel:${escapeAttr(phone)}">📞 Gọi</a>
+      </div>
+    `;
+  }).join('');
+}
+
+function switchTab(tab) {
+  ['List', 'Map', 'MatReq', 'Admin'].forEach(t => {
+    document.getElementById('view' + t).classList.toggle('active', t === tab);
+    document.getElementById('tab' + t).classList.toggle('active', t === tab);
+  });
+  document.getElementById('controlDeck').style.display = (tab === 'List' || tab === 'Map') ? 'block' : 'none';
+  if (tab === 'Map') {
+    initMap();
+    map._userInteracted = false;
+    setTimeout(() => { map.invalidateSize(); renderMap(); }, 100);
+  } else if (tab === 'MatReq') {
+    renderMatReq();
+  } else if (tab === 'Admin') {
+    renderAdminAnalytics();
+  }
+}
+
+function exportCSV() {
+  const headers = ['STT', 'Ma_Tru', 'Ap', 'Dia_Diem', 'Tuyen', 'To_Thi_Cong', 'Trang_Thai', 'IP_Camera', 'Port', 'Serial_Number', 'Ghi_Chu_Tho', 'Cap_Nhat_Boi', 'Thoi_Gian', 'Toa_Do'];
+  const lines = [headers.join(',')];
+  poles.forEach(p => {
+    const row = [
+      p.stt, p.tru, p.ap, p.diadiem, p.route, p.donvi,
+      p.pending ? p.status : 'Đã xong',
+      p.ip || '', p.port || '', p.sn, p.workerNote || '', p.updatedBy || '', p.updatedAt || '', `${p.lat}, ${p.lon}`
+    ].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`);
+    lines.push(row.join(','));
+  });
+  const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `BAO_CAO_FIELDOPS_${currentProjectId}.csv`;
+  a.click();
+  showToast('📥 Đã xuất file báo cáo Excel');
+}
+
+function resetAllData() {
+  if (!isAdmin) return;
+  if (confirm('Khôi phục toàn bộ dữ liệu dự án & danh sách về mặc định ban đầu?')) {
+    localStorage.removeItem(KEYS.PROJECTS);
+    localStorage.removeItem(KEYS.CUR_PROJ);
+    localStorage.removeItem(KEYS.STAFF);
+    localStorage.removeItem(KEYS.CUR_STAFF);
+    idbSet(KEYS.PROJECTS, null);
+    staffList = [...DEFAULT_STAFF];
+    currentStaff = staffList[0];
+    projects = [{
+      id: 'long_dien_goc',
+      name: 'Long Điền',
+      createdAt: '2026-11-26',
+      poles: JSON.parse(JSON.stringify(INITIAL_POLES)),
+      reqs: []
+    }];
+    currentProjectId = projects[0].id;
+    loadActiveProjectIntoState();
+    saveAll();
+    renderStaffDropdowns();
+    renderAll();
+    showToast('🔄 Đã khôi phục dữ liệu gốc');
+  }
+}
+
+function renderAll() {
+  updateKPIs();
+  renderList();
+  if (document.getElementById('viewMap').classList.contains('active')) renderMap();
+  if (document.getElementById('viewMatReq').classList.contains('active')) renderMatReq();
+  if (document.getElementById('viewAdmin').classList.contains('active')) renderAdminAnalytics();
+}
+
+function compressAndWatermark(file, tru, diadiem, callback) {
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    const img = new Image();
+    img.onload = function() {
+      const maxW = 800;
+      let w = img.width, h = img.height;
+      if (w > maxW) {
+        h = Math.round(h * (maxW / w));
+        w = maxW;
+      }
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, w, h);
+
+      const barH = Math.max(46, Math.round(h * 0.085));
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+      ctx.fillRect(0, h - barH, w, barH);
+
+      const fontSize = Math.max(13, Math.round(barH * 0.30));
+      ctx.fillStyle = '#facc15';
+      ctx.font = `bold ${fontSize}px sans-serif`;
+      const who = isAdmin ? 'Quản lý' : currentStaff;
+      const ts = nowStr();
+      ctx.fillText(`TRỤ ${tru} • ${ts} • Tổ: ${who}`, 12, h - barH + fontSize + 5);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `${Math.max(11, Math.round(fontSize * 0.88))}px sans-serif`;
+      const gpsTxt = userPos ? `GPS: ${userPos.lat.toFixed(6)}, ${userPos.lon.toFixed(6)} | ` : '';
+      const locTrim = (diadiem || '').slice(0, 50);
+      ctx.fillText(`${gpsTxt}${locTrim}`, 12, h - 8);
+
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.62);
+      callback({ dataUrl, time: ts, by: who });
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function renderModalPhotoStrip(targetId) {
+  const box = document.getElementById(targetId);
+  if (!box) return;
+  box.innerHTML = tempPhotos.map((ph, idx) => `
+    <div class="photo-thumb-wrap">
+      <img src="${ph.dataUrl}" onclick="openLightboxData('${escapeAttr(ph.dataUrl)}', '${escapeAttr(ph.by)} • ${escapeAttr(ph.time)}')" />
+      <button type="button" class="photo-del-btn" onclick="removeTempPhoto(${idx}, '${escapeAttr(targetId)}')">✕</button>
+    </div>
+  `).join('');
+}
+
+function removeTempPhoto(idx, targetId) {
+  tempPhotos.splice(idx, 1);
+  renderModalPhotoStrip(targetId);
+}
+
+function handlePolePhoto(event, mode) {
+  const files = Array.from(event.target.files || []);
+  if (!files.length) return;
+  const tru = mode === 'worker' ? document.getElementById('wTru').value : document.getElementById('aTru').value;
+  const p = poles.find(x => x.tru === tru);
+  const diadiem = p ? p.diadiem : (document.getElementById('aDiaDiem') ? document.getElementById('aDiaDiem').value : '');
+  const targetId = mode === 'worker' ? 'wPhotoPreview' : 'aPhotoPreview';
+
+  showToast('⏳ Đang xử lý & đóng dấu ảnh...');
+  let doneCnt = 0;
+  files.forEach(f => {
+    compressAndWatermark(f, tru, diadiem, photoObj => {
+      tempPhotos.push(photoObj);
+      doneCnt++;
+      if (doneCnt === files.length) {
+        renderModalPhotoStrip(targetId);
+        showToast(`📸 Đã thêm ${files.length} ảnh đóng dấu`);
+      }
+    });
+  });
+  event.target.value = '';
+}
+
+function quickCaptureCard(event, tru) {
+  const files = Array.from(event.target.files || []);
+  if (!files.length) return;
+  const idx = poles.findIndex(x => x.tru === tru);
+  if (idx === -1) return;
+  if (!poles[idx].photos) poles[idx].photos = [];
+
+  showToast(`📸 Đang lưu ảnh nghiệm thu Trụ ${tru}...`);
+  compressAndWatermark(files[0], tru, poles[idx].diadiem, photoObj => {
+    poles[idx].photos.push(photoObj);
+    poles[idx].updatedAt = nowStr();
+    poles[idx].updatedBy = isAdmin ? 'Quản lý' : currentStaff;
+    saveAll();
+    cloudPost({ action: 'pushPole', pole: poles[idx] });
+    renderAll();
+    showToast(`✅ Đã đính kèm & đồng bộ ảnh Trụ ${tru}`);
+  });
+  event.target.value = '';
+}
+
+function openLightbox(tru, photoIdx) {
+  const p = poles.find(x => x.tru === tru);
+  if (!p || !p.photos || !p.photos[photoIdx]) return;
+  const ph = p.photos[photoIdx];
+  openLightboxData(ph.dataUrl, `Trụ ${p.tru} • ${p.diadiem} (${ph.by} - ${ph.time})`, `Tru_${p.tru}_${photoIdx+1}.jpg`);
+}
+
+function openLightboxData(src, caption, filename='anh_nghiem_thu.jpg') {
+  document.getElementById('lightboxImg').src = src;
+  document.getElementById('lightboxCaption').innerText = caption || '';
+  const dl = document.getElementById('lightboxDownload');
+  dl.href = src;
+  dl.download = filename;
+  document.getElementById('photoLightbox').classList.add('open');
+}
+
+function closeLightbox() {
+  document.getElementById('photoLightbox').classList.remove('open');
+}
+
+function exportPhotoReportHTML() {
+  const withPhotos = poles.filter(p => p.photos && p.photos.length > 0);
+  if (withPhotos.length === 0) {
+    return showToast('⚠️ Chưa có trụ nào được chụp ảnh nghiệm thu!');
+  }
+  const pr = projects.find(x => x.id === currentProjectId);
+  const projName = pr ? pr.name : currentProjectId;
+  const cardsHtml = withPhotos.map(p => `
+    <div style="border:1px solid #cbd5e1; border-radius:10px; padding:12px; margin-bottom:14px; page-break-inside:avoid;">
+      <div style="font-size:15px; font-weight:bold; color:#0f4c81;">TRỤ ${escapeHtml(p.tru)} — Ấp ${escapeHtml(p.ap)} (Tổ: ${escapeHtml(p.donvi)})</div>
+      <div style="font-size:13px; margin:4px 0;"><b>Địa điểm:</b> ${escapeHtml(p.diadiem)} | <b>Tọa độ:</b> ${p.lat}, ${p.lon}</div>
+      <div style="font-size:12.5px; margin-bottom:8px;">
+        <b>Trạng thái:</b> ${escapeHtml(p.pending ? p.status : 'Đã hoàn thành')}
+        ${p.ip ? ` | <b>IP:</b> ${escapeHtml(p.ip)}${p.port ? ':' + escapeHtml(p.port) : ''}` : ''}
+        ${p.sn ? ` | <b>SN:</b> ${escapeHtml(p.sn)}` : ''}
+      </div>
+      <div style="display:grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap:8px;">
+        ${p.photos.map(ph => `<img src="${ph.dataUrl}" style="width:100%; border-radius:6px; border:1px solid #e2e8f0;" />`).join('')}
+      </div>
+    </div>
+  `).join('');
+
+  const doc = `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"/><title>Hồ Sơ Ảnh Nghiệm Thu ${escapeHtml(projName)}</title></head>
+  <body style="font-family:Arial,sans-serif; max-width:900px; margin:20px auto; padding:0 12px;">
+    <h2 style="text-align:center; color:#0f4c81;">HỒ SƠ ẢNH NGHIỆM THU THI CÔNG CAMERA — ${escapeHtml(projName.toUpperCase())}</h2>
+    <p style="text-align:center; color:#475569;">Tổng số trụ đã có ảnh báo cáo: <b>${withPhotos.length} trụ</b> • Xuất lúc: ${nowStr()}</p>
+    ${cardsHtml}
+  </body></html>`;
+
+  const blob = new Blob([doc], { type: 'text/html;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `HO_SO_ANH_NGHIEM_THU_${currentProjectId}.html`;
+  a.click();
+  showToast('🖼️ Đã xuất Hồ sơ ảnh nghiệm thu!');
+}
+
+(function initFirebaseFromUrl() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const f = params.get('fb') || params.get('cloud');
+    if (f && f.startsWith('https://')) {
+      fbUrl = f.trim().replace(/\/+$/, '');
+      localStorage.setItem(KEYS.FB_URL, fbUrl);
+    }
+  } catch (e) {}
+})();
+
+function projectCloudBase() {
+  return `${fbUrl}/projects/${encodeURIComponent(currentProjectId)}`;
+}
+
+function updateCloudBadge(stateText) {
+  const btn = document.getElementById('cloudSyncBtn');
+  if (!btn) return;
+  if (!fbUrl) {
+    btn.innerHTML = '🔥 Offline';
+    btn.style.borderColor = 'rgba(255,255,255,0.28)';
+  } else {
+    btn.innerHTML = stateText || '🟢 Live';
+    btn.style.borderColor = '#4ade80';
+  }
+}
+
+function openCloudConfigModal() {
+  document.getElementById('cloudUrlInput').value = fbUrl;
+  document.getElementById('cloudModal').classList.add('open');
+}
+
+function saveCloudUrl() {
+  let u = document.getElementById('cloudUrlInput').value.trim().replace(/\/+$/, '');
+  if (u && !u.startsWith('https://')) {
+    return showToast('⚠️ Link Firebase phải bắt đầu bằng https://');
+  }
+  fbUrl = u;
+  localStorage.setItem(KEYS.FB_URL, fbUrl);
+  updateCloudBadge();
+  closeModal('cloudModal');
+  if (fbUrl) {
+    showToast('🔥 Đã kết nối Firebase Real-Time!');
+    startFirebaseLiveSync();
+  } else {
+    if (fbEventSource) { fbEventSource.close(); fbEventSource = null; }
+    showToast('⚪ Đã tắt đồng bộ Firebase');
+  }
+}
+
+function copyMagicShareLink() {
+  if (!fbUrl) return showToast('⚠️ Hãy dán Firebase Database URL và bấm Lưu trước!');
+  const base = window.location.href.split('?')[0];
+  const magic = `${base}?fb=${encodeURIComponent(fbUrl)}`;
+  copyText(magic, '🔗 Đã copy link Firebase gửi nhóm Zalo!');
+}
+
+async function cloudPost(bodyObj) {
+  if (!fbUrl) return;
+  updateCloudBadge('⏳ Gửi...');
+  const base = projectCloudBase();
+  try {
+    if (bodyObj.action === 'pushPole' && bodyObj.pole) {
+      await fetch(`${base}/poles/${encodeURIComponent(bodyObj.pole.tru)}.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(bodyObj.pole)
+      });
+    } else if (bodyObj.action === 'pushReq' && bodyObj.req) {
+      await fetch(`${base}/reqs/${encodeURIComponent(bodyObj.req.id)}.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(bodyObj.req)
+      });
+    } else if (bodyObj.action === 'deletePole' && bodyObj.tru) {
+      await fetch(`${base}/poles/${encodeURIComponent(bodyObj.tru)}.json`, { method: 'DELETE' });
+    } else if (bodyObj.action === 'deleteReq' && bodyObj.id) {
+      await fetch(`${base}/reqs/${encodeURIComponent(bodyObj.id)}.json`, { method: 'DELETE' });
+    } else if (bodyObj.action === 'pushStaff') {
+      await fetch(`${base}/staffList.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(staffList)
+      });
+    } else if (bodyObj.action === 'pushBulk') {
+      const polesObj = {};
+      poles.forEach(p => { polesObj[p.tru] = p; });
+      const reqsObj = {};
+      matRequests.forEach(r => { reqsObj[r.id] = r; });
+      const pr = projects.find(x => x.id === currentProjectId);
+      await fetch(`${base}.json`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: pr ? pr.name : currentProjectId, poles: polesObj, reqs: reqsObj, staffList })
+      });
+    }
+    updateCloudBadge('🟢 Live');
+  } catch (e) {
+    updateCloudBadge('⚠️ Lỗi mạng');
+  }
+}
+
+async function pushAllToCloud() {
+  if (!fbUrl) return showToast('⚠️ Chưa nhập Firebase Database URL!');
+  showToast(`⬆️ Đang đẩy ${poles.length} trụ lên Firebase...`);
+  await cloudPost({ action: 'pushBulk' });
+  showToast('✅ Đã đồng bộ khu vực lên Firebase!');
+}
+
+function applyRemoteSnapshot(data) {
+  if (!data || typeof data !== 'object') return;
+  if (data.poles && typeof data.poles === 'object') {
+    const remoteList = Array.isArray(data.poles) ? data.poles.filter(Boolean) : Object.values(data.poles);
+    remoteList.forEach(remoteP => {
+      if (!remoteP || !remoteP.tru) return;
+      const idx = poles.findIndex(p => p.tru === remoteP.tru);
+      if (idx !== -1) {
+        poles[idx] = { ...poles[idx], ...remoteP };
+      } else {
+        poles.unshift(remoteP);
+      }
+    });
+  }
+  if (data.reqs && typeof data.reqs === 'object') {
+    const reqArr = Array.isArray(data.reqs) ? data.reqs.filter(Boolean) : Object.values(data.reqs);
+    reqArr.sort((a, b) => (b.id || '').localeCompare(a.id || ''));
+    matRequests = reqArr;
+  }
+  if (Array.isArray(data.staffList) && data.staffList.length > 0) {
+    staffList = data.staffList;
+    if (!staffList.includes(currentStaff)) currentStaff = staffList[0];
+    renderStaffDropdowns();
+  }
+  saveAll();
+  renderAll();
+}
+
+async function manualCloudPull(silent=false) {
+  if (!fbUrl) {
+    if (!silent) showToast('⚪ Chưa cấu hình Firebase URL (đang dùng Offline)');
+    return;
+  }
+  updateCloudBadge('🔄 Tải...');
+  try {
+    const res = await fetch(`${projectCloudBase()}.json?t=${Date.now()}`);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    if (data) applyRemoteSnapshot(data);
+    updateCloudBadge('🟢 Live');
+    if (!silent) showToast('🔥 Đã đồng bộ dữ liệu mới nhất từ Firebase!');
+  } catch (e) {
+    updateCloudBadge('⚠️ Lỗi quyền/mạng');
+    if (!silent) showToast('⚠️ Không đọc được Firebase (kiểm tra Rules read/write = true)');
+  }
+}
+
+function startFirebaseLiveSync() {
+  if (!fbUrl) return;
+  manualCloudPull(true);
+  if (fbEventSource) {
+    fbEventSource.close();
+    fbEventSource = null;
+  }
+  try {
+    fbEventSource = new EventSource(`${projectCloudBase()}.json`);
+    fbEventSource.addEventListener('put', function(e) {
+      try {
+        const msg = JSON.parse(e.data);
+        if (msg.path === '/' && msg.data) {
+          applyRemoteSnapshot(msg.data);
+        } else if (msg.path && msg.path.startsWith('/poles/')) {
+          const tru = decodeURIComponent(msg.path.replace('/poles/', '').split('/')[0]);
+          if (msg.data === null) {
+            poles = poles.filter(p => p.tru !== tru);
+            saveAll(); renderAll();
+          } else {
+            manualCloudPull(true);
+          }
+        } else if (msg.path && msg.path.startsWith('/reqs/')) {
+          manualCloudPull(true);
+        }
+        updateCloudBadge('🟢 Live');
+      } catch (err) {}
+    });
+    fbEventSource.addEventListener('patch', function() {
+      manualCloudPull(true);
+    });
+    fbEventSource.onerror = function() {
+      updateCloudBadge('🟡 Kết nối lại...');
+    };
+  } catch (e) {}
+}
+
+(async function bootstrapApp() {
+  const savedIdbProjects = await idbGet(KEYS.PROJECTS);
+  if (Array.isArray(savedIdbProjects) && savedIdbProjects.length > 0) {
+    projects = savedIdbProjects;
+    const savedIdbCurProj = await idbGet(KEYS.CUR_PROJ);
+    if (savedIdbCurProj && projects.some(pr => pr.id === savedIdbCurProj)) {
+      currentProjectId = savedIdbCurProj;
+    }
+  }
+  loadActiveProjectIntoState();
+  renderStaffDropdowns();
+  applyRoleUI();
+  updateCloudBadge();
+  if (fbUrl) {
+    startFirebaseLiveSync();
+  }
+})();
+</script>
+</body>
+</html>
